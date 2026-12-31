@@ -9,7 +9,7 @@
 
 # Densha de GO! — reimplementation with mostly local LLM
 
-[![Gameplay](https://www.youtube.com/watch?v=afWZcW3usFI)](https://www.youtube.com/watch?v=afWZcW3usFI)
+[![Gameplay video](https://www.youtube.com/watch?v=afWZcW3usFI)](https://www.youtube.com/watch?v=afWZcW3usFI)
 
 <img width="2242" height="1306" alt="Screen Recording 2026-12-30 213520 mp4_snapshot_00 41 281" src="https://github.com/user-attachments/assets/481df721-d57f-4e0e-b355-73ae0e8d13d9" />
 
