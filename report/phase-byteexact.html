@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 3 · The Byte-Exact Pivot · LLM RE &amp; Reimplementation</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="phase-byteexact.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Phase 3 · Aug 18 – Oct 15, 2026</div>
+  <h1>The byte-exact pivot: a workpool farm ports the engine function by function</h1>
+  <div class="lede">The method changed twice in eight weeks: first "byte-exact copy" replaced the clean-room wall for graphics (Aug 18), then "byte-exact everything" (Oct 1). Between them, a workpool of mixed-model subagents ported the game's function surface under a mechanical coverage gate. The work was driven by self-issued survey documents. The main thread received zero user prompts for five straight weeks.</div>
+  <div class="meta">Sessions: <code>2026-08-18T03-13-46…01a012dc</code> (DeepSeek&#8209;V4&#8209;Flash, <span class="ev" data-tip="Transcript size and prompt count of the DeepSeek-V4-Flash session, which ran Aug 18 to Oct 1 with workpool activity through Sep 30">615&nbsp;MB, 989 prompts</span>, ran Aug 18 → Oct 1; workpool activity through Sep 30) · <code>2026-08-26T02-59-20…01a03c02</code> (Qwen3.8&#8209;27B&#8209;INT8, <span class="ev" data-tip="Transcript size and prompt count of the Qwen3.8-27B-INT8 session, which ran to Nov 7">454&nbsp;MB, 5,757 prompts</span>, ran to Nov 7) · Codex <code>2026-09-17</code> (<span class="ev" data-tip="Transcript size of the Sep 17 Codex session">58&nbsp;MB</span>).</div>
+</div>
+
+<h2 id="pivot"><span class="secno">1.</span>Two pivots, two prompts</h2>
+<div class="prompt-ref">A byte-exact copy of the entire graphics subsystem was ordered from the original binary, changing only what&#x27;s needed to work with the rest of the implementation. <span class="prompt-orig" data-tip="&quot;using Ghidra MCP, byte-exact copy the entire graphical subsystem from the original game to the implementation. Only change what is necessary to make the graphical subsystem works with other subsystems in the implementation.&quot;">show original prompt</span>
+<span class="who">user · 2026-08-18 03:14Z · opens the DeepSeek session</span></div>
+<div class="prompt-ref">Replacing all remaining clean-room components with byte-exact ports was suggested, using parallel subagents. <span class="prompt-orig" data-tip="&quot;Maybe consider byte exact rewrite the whole thing, instead of leaving any clean-room implementations. Can this be done with subagents?&quot;, followed three minutes later by: &quot;Use subagents for this. Find all the other clean-room implementation components, and replace them with byte exact ports from the original game. Use parallel subagents for this.&quot;">show original prompt</span>
+<span class="who">user · 2026-10-01 22:03Z / 22:06Z</span></div>
+
+<p>The first pivot targeted rendering, the clean-room plan's own PARTIAL area. The second made
+transliteration the project-wide rule. In between, the Codex session of Sep 17 fixed the
+method as a standing law:</p>
+
+<div class="prompt-ref">The byte-exact law was set: always read both decompilers&#x27; pseudocode before porting a function, and test on non-tutorial maps. <span class="prompt-orig" data-tip="&quot;The implementation is suppose to be a byte-exact copy of the original game. You can use Ghidra and BinaryNinja MCP to understand how the original game work. Before you start working (eg. research, port) a function, always use Ghidra and BinaryNinja&#x27;s pseudo c code decompliation to better understand the function. … Don&#x27;t use the tutorial map to make the comparison- Use non tutorial maps.&quot;">show original prompt</span>
+<span class="who">user · Sep 17 (pasted goal attachment)</span></div>
+
+<p>It also fixed the rig topology: original on the reference RPi5, implementation on the dedicated x86 test box, "Don't run the implementation locally."</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>For the game's graphics code, copying the original program's logic directly ("byte-exact copy") produced working rendering faster than writing from written specs, because the specs didn't cover shader and drawing details.</div>
+<h2 id="orchestration"><span class="secno">2.</span>Model orchestration, configured by the user</h2>
+<p>The DeepSeek session institutionalized the subagent farm. The policy was set explicitly:</p>
+<div class="prompt-ref">Concurrency limits were set: 2 Qwen agents and 2 DeepSeek agents (4 total), with unlimited Claude Opus subagents. <span class="prompt-orig" data-tip="&quot;Limit to only 2 concurrent agents for Qwen 3.6 model, and 2 concurrent agents for Deepseek v4 Flash model, for a totale of 4 agents (1 main agent plus 3 sub agents). You may use as many Claude Opus subagents as you need.&quot; → &quot;For subagents prioritize other LLMs over Qwen 3.6 27b.&quot; (the user typo&#x27;d 3.6 for 3.8 and corrected it 18 minutes later)">show original prompt</span>
+<span class="who">user · 2026-08-18 16:16Z / 17:03Z</span></div>
+<div class="prompt-ref">The concurrency policy was refined: always run 4 porting subagents, one of which categorizes remaining work and orchestrates the others. Hard cap: 8. <span class="prompt-orig" data-tip="&quot;Always have 4 concurrent subagents doing advanced porting work… 1 of the subagents would be to categorize the remaining unported functions and orchestrate other subagents&quot; and &quot;The maximum running subagents allow is 8, not 32.&quot;">show original prompt</span>
+<span class="who">user · Sep 2 / Sep 4</span></div>
+
+<p>omp's role system tiered the models: <code>planner</code> / <code>slow</code> / <code>smol</code>
+/ <code>tiny</code>. "Consult both the Advisor and the Slow role models for advice" (Aug 18),
+"Use both models in parallel. The default model handles the hard tasks, the smol model handles
+the easier tasks" (Aug 15). ARM-specific work pulled in the spec directly: the NEON
+programmer's guide PDF, by URL, into the session. When subagents failed, the user diagnosed the
+farm itself: <em>"The model used for the subagents was giving incorrect output. Deploy the
+sub[agents]…"</em>. The session even survived a power outage, resumed by a prompt on Aug 22.</p>
+
+<h3>What the farm was made of</h3>
+<p>The DeepSeek session's directory holds <span class="ev" data-tip="383 named workpool transcripts in the DeepSeek session's directory, out of 1,957 files of which 844 are bash/shake logs"><strong>383 named workpool transcripts</strong></span> among <span class="ev" data-tip="1,957 files total in the DeepSeek session's directory, 844 of them bash/shake logs">1,957 files (844 bash/shake logs)</span>. <span class="ev" data-tip="501 is the transcript count across all omp sessions in the whole project, not just this one">501</span> is the full-project transcript count across all omp sessions. Assistant-message counts by model across those files:</p>
+
+<table class="tbl">
+<tr><th>Model</th><th class="num">assistant events</th><th>Role in the farm</th></tr>
+<tr><td><code>gpt-5.6-luna</code></td><td class="num">56,792</td><td>the heavy subagent workhorse (cloud)</td></tr>
+<tr><td><code>Qwen/Qwen3.8-27B</code></td><td class="num">26,811</td><td>local default (RTX 6000 gateway)</td></tr>
+<tr><td><code>Qwen3.8-27B-INT8-W8A16-MTP</code></td><td class="num">3,238</td><td>local INT8 variant (RTX 3090)</td></tr>
+<tr><td><code>Qwen3.8-27B-GGUF</code></td><td class="num">850</td><td>local GGUF (llama.cpp)</td></tr>
+<tr><td><code>glm-5.3-flash</code></td><td class="num">731</td><td>local GLM tier</td></tr>
+<tr><td><code>gpt-6-astra</code></td><td class="num">509</td><td>cloud specialist tier</td></tr>
+<tr><td><code>claude-opus-5</code></td><td class="num">19</td><td>cloud escalation tier</td></tr>
+</table>
+
+<p>Names are the workpool's own taxonomy: porters (<code>AssetPorter</code>,
+<code>AudioPorter-2</code>, <code>HudPorter</code>, <code>CarLightPorter</code>,
+<code>ViewObjPorter</code>), orchestrators (<code>GfxPortOrchestrator</code>), verification
+legs (<code>VerifyB1</code>–<code>B8</code>, <code>ReportB1</code>–<code>B8</code>,
+<code>StubBatch1</code>–<code>8</code>), and later investigation-shaped agents
+(<code>BallastInvest</code>, <code>CatenaryInvest</code>, <code>FacadeUV</code>,
+<code>AmsAxisRemap</code>).</p>
+
+<p>A sampled task (<code>AmsAxisRemap</code>) shows the contract quality of a subagent brief:
+assert a decoded law, cite the decompile chain (<code>trRilRendOki@0x206ff4 →
+trGetOkiMatrix@0x206fcc → PdbRendModelA@0x202668 → WinAddDB2@0x195e20</code>), verify against
+live memory streams, then return a per-file edit list with line ranges. Subagents returned
+<em>decompile-cited laws, not prose</em>.</p>
+
+<p>The chart below shows the same farm as the clean-room phase, now with named model tiers.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 960 360" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<defs>
+<marker id="ar3" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto">
+<path d="M0,0 L8,4 L0,8 Z" fill="var(--muted)"/>
+</marker>
+</defs>
+<rect x="330" y="10" width="300" height="32" rx="6" fill="var(--surface2)" stroke="var(--border)"><title>main agent</title></rect>
+<text x="480" y="30" font-size="11" fill="var(--fg)" text-anchor="middle">main agent (Qwen3.8, later DeepSeek-V4-Flash)</text>
+<rect x="390" y="58" width="180" height="26" rx="6" fill="var(--surface2)" stroke="var(--border)"><title>orchestrator subagent</title></rect>
+<text x="480" y="75" font-size="10" fill="var(--fg)" text-anchor="middle">orchestrator subagent</text>
+<text x="585" y="75" font-size="9" fill="var(--muted)">budget: 2+2, later 4, cap 8 concurrent</text>
+<g stroke="var(--muted)" fill="none" stroke-width="1.3">
+<path d="M480,42 L480,56" marker-end="url(#ar3)"/>
+<path d="M388,71 L40,71 L40,134 L76,134" marker-end="url(#ar3)"/>
+<path d="M40,134 L40,198 L76,198" marker-end="url(#ar3)"/>
+<path d="M40,198 L40,262 L76,262" marker-end="url(#ar3)"/>
+<path d="M300,280 L300,298" marker-end="url(#ar3)"/>
+<path d="M880,130 C935,175 880,265 694,298" marker-end="url(#ar3)"/>
+<path d="M880,192 C915,225 880,270 660,298" marker-end="url(#ar3)"/>
+<path d="M422,312 L796,312" marker-end="url(#ar3)"/>
+<path d="M752,322 L796,322" marker-end="url(#ar3)"/>
+</g>
+<g font-size="10">
+<rect x="80" y="104" width="800" height="52" fill="var(--surface)" stroke="var(--border)"/>
+<text x="92" y="118" fill="var(--c2)">cloud workpool</text>
+<rect x="140" y="126" width="320" height="24" fill="var(--surface2)" stroke="var(--border)"><title>gpt-5.6-luna</title></rect>
+<text x="300" y="142" fill="var(--fg)" text-anchor="middle">gpt-5.6-luna (port waves)</text>
+<rect x="500" y="126" width="320" height="24" fill="var(--surface2)" stroke="var(--border)"><title>gpt-6-astra</title></rect>
+<text x="660" y="142" fill="var(--fg)" text-anchor="middle">gpt-6-astra (long tails)</text>
+<rect x="80" y="166" width="800" height="52" fill="var(--surface)" stroke="var(--border)"/>
+<text x="92" y="180" fill="var(--c1)">RTX 6000 local</text>
+<rect x="140" y="188" width="320" height="24" fill="var(--surface2)" stroke="var(--border)"><title>Qwen3.8-27B FP16</title></rect>
+<text x="300" y="204" fill="var(--fg)" text-anchor="middle">Qwen3.8-27B FP16 (main grind)</text>
+<rect x="500" y="188" width="320" height="24" fill="var(--surface2)" stroke="var(--border)"><title>GLM-5.3-Flash NVFP4</title></rect>
+<text x="660" y="204" fill="var(--fg)" text-anchor="middle">GLM-5.3-Flash NVFP4 (post-grind)</text>
+<rect x="80" y="228" width="800" height="52" fill="var(--surface)" stroke="var(--border)"/>
+<text x="92" y="242" fill="var(--c3)">RTX 3090 workpool</text>
+<rect x="140" y="250" width="320" height="24" fill="var(--surface2)" stroke="var(--border)"><title>Qwen3.8 INT8-MTP</title></rect>
+<text x="300" y="266" fill="var(--fg)" text-anchor="middle">Qwen3.8 INT8-MTP (Aug 23 to Sep 17)</text>
+<rect x="500" y="250" width="320" height="24" fill="var(--surface2)" stroke="var(--border)"><title>Claude Opus</title></rect>
+<text x="660" y="266" fill="var(--fg)" text-anchor="middle">Claude Opus (verification, on call)</text>
+</g>
+<g font-size="10" text-anchor="middle">
+<rect x="200" y="300" width="220" height="30" fill="var(--surface2)" stroke="var(--border)"><title>verification legs</title></rect>
+<text x="310" y="319" fill="var(--fg)">VerifyB1-B8</text>
+<rect x="530" y="300" width="220" height="30" fill="var(--surface2)" stroke="var(--border)"><title>report legs</title></rect>
+<text x="640" y="319" fill="var(--fg)">ReportB1-B8</text>
+<rect x="800" y="300" width="150" height="30" fill="var(--surface2)" stroke="var(--accent)"><title>coverage gate</title></rect>
+<text x="875" y="319" fill="var(--fg)">coverage gate</text>
+</g>
+</svg>
+<div class="cap">The tier budget was set; porting volume ran on cloud luna, the grind on the RTX 6000, and the 3090 tier only served the INT8-MTP window in late August and September.</div>
+</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>One AI session created 383 named helper agents inside concurrency limits set by the user (2 at a time, later 4, never more than 8) to port the game engine piece by piece.</div>
+<h2 id="migration"><span class="secno">3.</span>Aug 26: the Ghidra → Binary Ninja consolidation</h2>
+<div class="prompt-ref">All reverse-engineering data was to be copied from the Ghidra MCP servers to the Binary Ninja MCP servers. <span class="prompt-orig" data-tip="&quot;There are multiple Ghidra MCPs and BinaryNinja MCPs. the operator wanted a copy the data from Ghidra MCPs and all documentation data, when possible, to BinaryNinja MCPs. the documentation are both in the local working directory, and ../dgtyp3zzzz.tar.&quot;">show original prompt</span>
+<span class="who">user · 2026-08-26 03:01Z (repeated 4×)</span></div>
+
+<p>The retries suggest MCP startup flakiness rather than a scope change [INFERENCE]. The migration itself mostly failed: only <span class="ev" data-tip="Only 28 mutation calls landed during the Aug 26 Ghidra-to-Binary-Ninja data migration">28 mutation calls</span> landed across the <span class="ev" data-tip="The 501 named workpool transcripts counted across all omp sessions">501 transcripts</span>. Binary Ninja still earned a <span class="ev" data-tip="23% of decompiler calls, from Binary Ninja acting as an independent reader and cross-checker next to Ghidra">23% call share</span> as an independent reader and cross-checker. After it,
+the decompilation stack ran dual-backend (Binary Ninja's <code>dgf.bndb</code> pseudo-C next
+to Ghidra/ReVa). The Sep 17 parity law made reading <em>both</em> decompilers a hard
+precondition for every port. A new long-lived omp session took over and ran the entire
+grind. It opened on Qwen3.8&#8209;27B, switching 9
+seconds in to the INT8-W8A16-MTP variant on the RTX&nbsp;3090.</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The Aug 26 attempt to copy reverse-engineering data from Ghidra to Binary Ninja mostly failed. Binary Ninja still earned a 23% call share as an independent second opinion.</div>
+<h2 id="cadence"><span class="secno">4.</span>The cadence machine: survey → port → verify</h2>
+<p>Between Aug 26 and Oct 1 the main thread received <strong>zero user prompts</strong>. The
+work ran on a self-sustaining loop the kickoff phase had set up:</p>
+
+<ol>
+<li><strong>Survey.</strong> A dated, research-only document enumerates and prioritizes gaps: <code>REMAINING_WORK_SURVEY_2026-08-11</code> … <code>-11i</code>, <code>REMAINING_DIFFERENCES_SURVEY_2026-08-13</code>, seven <code>UNRESOLVED_ITEMS_SURVEY</code> letters, <code>GFX_REMAINING_SURVEY_2026-08-29</code>. Each ends with "Recommended next task: …". Each letter opens by superseding its predecessor's P0.</li>
+<li><strong>Port.</strong> The workpool takes the P0. Aug 29–31 alone produced <span class="ev" data-tip="About 320 commits of per-function ports between Aug 29 and 31, such as the quoted DALSpriteAdd and DALSpriteDrawStart commit">~320 commits</span> of per-function ports: "feat(gfx): DALSpriteAdd (0x19b5ac) + DALSpriteDrawStart (0x19b414) decoded and ported".</li>
+<li><strong>Verify.</strong> A mechanical coverage gate counts what still differs, and the agent writes the next survey letter from the residue.</li>
+</ol>
+
+<h3>The coverage harness</h3>
+<p><code>tools/coverage/coverage.py</code> enforced a brutally mechanical rule: every named
+function and data object of the original's surface must appear in <code>src/</code> with its
+raw or demangled name as a whole word in comment-stripped code text, or as an
+<code>0xADDR</code> anchor comment. Prose mentions don't count. The coverage script strips comments before
+matching. The coverage script classifies engine-family symbols (aqualead, tinyxml, lua, ps2-sdk,
+codecs) away from the port obligation.</p>
+
+<p><code>COMPARISON_HARNESS.md</code> records the protocol: "Porting protocol (waves 1–48):
+each wave decompiles 48–96 functions from the original via a LAN Ghidra MCP server, ports
+each as a real mirror/state machine or a documented no-op with the original's address in the
+anchor comment and <code>[REVISIT]</code> markers where a table value or stride is unknown,
+never fabricated." The mismatch ledger counts down 2,101 → 2,076 → … → 1,292 → 1,195 → … → 77 → 4 → <strong>0</strong>.
+The matched surface is <span class="ev" data-tip="18,595 text functions and 4,197 data objects make up the original's surface tracked by the coverage harness">18,595 text functions and 4,197 data objects</span>. The targets: <span class="ev" data-tip="2,121 target functions and 2,723 target data objects, with 0 missing when the ledger reached zero">2,121 target functions, 2,723 target data,
+0 missing</span>.</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>From Aug 26 to Oct 1 the project ran for five weeks with zero user prompts: a self-written to-do list (one survey file per topic, each ending with "recommended next task") drove all the work.</div>
+<h2 id="parity"><span class="secno">5.</span>The graphics-parity campaign (Sep 28 – Oct 6)</h2>
+<p>With coverage green, the visible defects remained. The campaign worked evidence-first:</p>
+
+<ul>
+<li><code>FACADE_DIAGNOSIS_2026-09-16</code> narrowed the dominant defect to texture/UV. The facade content lives in the B-texture planes. Building UVs are signed 12.4 fixed-point spanning huge atlas regions. All three emission modes failed.</li>
+<li><code>GRAPHICS_PARITY_2026-09-17</code> reproduced the menu failure with numbers: a backdrop visible fraction of <span class="ev" data-tip="The implementation's visible backdrop fraction measured at 0.000578, against the original's 0.827733">0.000578 vs original 0.827733</span>. It also tabulated the original-function evidence (<code>MMenu_Main 0x219bb0</code>, <code>procAutoBgPic 0x1a9290</code>, …).</li>
+<li>Oct 3–6, the llvmpipe saga in commit order: "the departure stall root-caused to the Mesa llvmpipe wedge (<span class="ev" data-tip="Addendum 366g, cited in the departure-stall root-cause commit">366g</span>)". "The softpipe wedge verdict: the environment switch is the fix path". "Job pool: the DGF_INLINE bypass for runScreenDraw". "The striped wall = the wall-geometry path (<span class="ev" data-tip="Addendum 366h, cited in the striped-wall geometry commit">366h</span>)". Oct 6's chain followed: the wall <code>modelId</code> = the oki DIRECTORY index, not the (area,model) token. "Oki mi=88: the y-up authored mesh through the z-up (train-car) branch = the giant tilted cream wedge at the Shinagawa approach". <code>DGF_OKI_YUP=88</code> made the wedge vanish and became the default. Finally: "fix the plane-residency checks, the reserved-but-unuploaded texture ids are nonzero".</li>
+<li>The milestone: "docs: the residency-fix milestone — the cityscape renders textured."</li>
+</ul>
+
+<p>Oct 6 logged <span class="ev" data-tip="Oct 6 logged 4,201 commits in total: 4,033 addendum-titled churn plus 168 substantive commits">4,201 commits</span>. <span class="ev" data-tip="Of Oct 6's 4,201 commits, 4,033 were addendum-titled churn and 168 were substantive">4,033 were addendum-titled churn, 168 substantive</span>. Commit
+counts measure agent
+bookkeeping as well as code.</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The graphics-matching push (Sep 28 to Oct 6) succeeded by figuring out the original game's exact texture rules (UV coordinates, memory planes, color formats), not by tweaking numbers until it looked right.</div>
+<h2 id="ci"><span class="secno">6.</span>CI: the A/B harness and the playthrough gate</h2>
+<p>A dedicated omp session built <code>densha_test_harness</code> (Oct 5–6). It:</p>
+<ul>
+<li>Provisions a rootless armhf sysroot</li>
+<li>Runs both binaries through the exact same autodrive under one Xvfb</li>
+<li>Records video frames, ALSA audio, and 50&nbsp;ms telemetry from fixed globals</li>
+<li>Diffs them clock-aligned (telemetry series, SSIM/PSNR milestone frames, audio envelopes)</li>
+</ul>
+
+<p>Gitea Actions on the LAN Gitea server wired it to every push from Oct 3 ("ci: A/B comparison
+against the original game on every push"). Cloning used HARNESS_TOKEN, docs-only pushes skipped the job, and
+runner restarts retriggered it. The Oct 14 omp session (GLM&#8209;5.3&#8209;Flash&#8209;NVFP4)
+repaired the chain: a Windows artifact missing <code>libgcc_s_seh-1.dll</code>, and a stale remote
+repo. On Oct 15 the user traded depth for signal: <em>"replace the A/B ci with a video
+recording of a non-tutorial map playthrough"</em>. The first recording came back blank. The
+blank-video bug became the next fix target.</p>
+
+<div class="callout amber"><span class="t">The pattern</span>
+Five weeks of autonomous progress rested on three artifacts: a <em>survey ledger</em> that
+converts open defects into a priority queue, a <em>mechanical coverage gate</em> that can't be
+fooled by prose, and a <em>workpool</em> whose members return decompile-cited laws. Model
+continuity helped: one 27B INT8 local model carried the entire grind (Aug 26 → Oct 16) with
+only gateway swaps. The capability cliff never came from inside the loop.</div>
+
+<details class="diag"><summary>Notable failures &amp; designs observed in this phase (8)</summary><div class="body"><p><strong>Facade UVs are signed GS 12.4 fixed-point - and all three emission modes failed</strong> <span class='small'>(2026-09-16)</span><br>The dominant visual defect (buildings as stretched bands) survived three competing hypotheses: default u/16 (horizontal banding), +2048 offset (vertical banding), cell*64 (rainbow grid). None reproduced the original's window-grid facades.<br><span class='small'><em>Root cause:</em> Building UVs are the model's authored GS 12.4-fixed texel coordinates (s16/16), signed, spanning huge atlas regions - a single quad's corners spanned most of the s16 texel space. The B-texture planes (YamanoteBTexture D2/D3) hold the facade content; the default path bound the D0 scene atlas. Per-tri texture identity also requires the sectxm table, only recoverable from a shipped disc image. · <em>Lesson:</em> When three plausible decodings all fail, the missing piece is usually a fourth decode law plus a table that does not exist in your data set. Document the falsification of each hypothesis (this doc did) so nobody re-tests them; mark the irreducible gap as data-blocked rather than code-blocked. · <em>Evidence:</em> <code>docs/FACADE_DIAGNOSIS_2026-09-16.md (confirmed vs open sections, DUMP_UVS numbers, three emission modes); git log 2026-10-15 'the facade per-tri round closing - the _TextureWork substitution hypothesis FALSIFIED' (2854-record texIdx census)</code></span></p><p><strong>Quantifying the menu failure before explaining it</strong> <span class='small'>(2026-09-17)</span><br>The campaign reduced the menu's black-backdrop failure to one number: visible photo fraction 0.000578 on the implementation vs 0.827733 on the original (tools/check_menu_backdrop.py), while logs showed 294 menu pages and 706 US pages successfully decoded - contradicting 'assets are missing'.<br><span class='small'><em>Root cause:</em> Decode success and draw success are different pipelines: the textures uploaded but the draw path never sampled them (see the 2026-08-16 attrib-layout leak and the 2026-09-17 parity investigation's original-function evidence: MMenu_Main 0x219bb0, procAutoBgPic 0x1a9290). · <em>Lesson:</em> Build a one-number reproducer before debugging. It converts a vague 'corrupted menus' complaint into a regression gate (the tool stayed in the repo as a check), and the decode/upload/draw split tells you which of three pipelines to audit. · <em>Evidence:</em> <code>docs/GRAPHICS_PARITY_2026-09-17.md (reproduced failure, missing-background regression command, original-function evidence table)</code></span></p><p><strong>The bare 'save/' gitignore pattern swallowed src/save headers</strong> <span class='small'>(2026-10-03)</span><br>CI checkout failed because tracked files under src/save/ were missing: the repo's gitignore contained the unanchored pattern 'save/', which matches any directory named save at any depth.<br><span class='small'><em>Root cause:</em> gitignore patterns without a leading slash match at every level. Worked locally (files already tracked), broke fresh clones - the classic 'works on my machine' shape, caught only when a second machine materialised. · <em>Lesson:</em> Anchor ignore patterns to the repo root when you mean a top-level directory. Any path-named directory ('save', 'build', 'data') must be anchored or you are playing roulette with future siblings of that name. · <em>Evidence:</em> <code>git log 2026-10-03 "fix: anchor 'save/' ignore pattern to repo root so src/save headers are tracked (fixes CI checkout)"</code></span></p><p><strong>The Mesa llvmpipe wedge and the DGF_INLINE bypass</strong> <span class='small'>(2026-10-05)</span><br>Departures stalled and frames wedged on software GL. The campaign root-caused the stall to the Mesa llvmpipe wedge (addendum 366g), with a softpipe test confirming the environment switch was the real fix path; meanwhile a DGF_INLINE bypass for runScreenDraw kept the job pool from hiding the frame submission.<br><span class='small'><em>Root cause:</em> Software rasterisers have different latency/perf envelopes than the original's target GPU; a pipeline whose correctness depends on job-pool timing looks 'broken' on llvmpipe when it is merely scheduled differently. · <em>Lesson:</em> Separate 'the code is wrong' from 'the environment changed the timing' before porting: an env-knob bypass (DGF_INLINE) is diagnosis, not fix. The final fix was environmental (move to a different GL), and the bypass remained as a diagnostic lever used again on 2026-10-15 to rule out the job pool in the building-visibility hunt. · <em>Evidence:</em> <code>git log 2026-10-05 'the departure stall root-caused to the Mesa llvmpipe wedge (366g)' / 'the softpipe wedge verdict' / 'job pool: the DGF_INLINE bypass for runScreenDraw (366g)'; 2026-10-15 diag 'ruled out by A/B: ... the job pool (DGF_INLINE)'</code></span></p><p><strong>oki mi=88: a y-up-authored mesh decoded through the z-up (train-car) branch</strong> <span class='small'>(2026-10-06)</span><br>A giant tilted cream wedge hovered over the Shinagawa approach. Model 88's mesh is authored y-up, but the decoder ran it through the z-up branch used for train cars, tilting the whole building into the sky.<br><span class='small'><em>Root cause:</em> The oki (.ams) pipeline carries an up-axis convention per record family; the decoder assumed one orientation. DGF_OKI_YUP=88 made the wedge vanish, and the y-up branch became the permanent default after verification. · <em>Lesson:</em> Coordinate-system conventions are per-data-family facts, not global constants. The discovery method - one knob, one model, one visual A/B, then default-on - is the cheapest way to settle an orientation argument. · <em>Evidence:</em> <code>git log 2026-10-06 'oki mi=88: the y-up authored mesh through the z-up (train-car) branch = the giant tilted cream wedge at the Shinagawa approach ... DGF_OKI_YUP=88 made the wedge vanish -&gt; the permanent default'; omp_grind brief</code></span></p><p><strong>The wall's modelId is the oki DIRECTORY index, not the (area,model) token</strong> <span class='small'>(2026-10-06)</span><br>Station walls drew the wrong meshes entirely - 'striped wall' artifacts traced to walls selecting models by a token that the original never uses for lookup.<br><span class='small'><em>Root cause:</em> The original indexes its ALMS entries by archive order (the DIRECTORY entry), while the reimplementation composed an (area,model) token. Same number space, different meaning: walls got another family's geometry. · <em>Lesson:</em> Index vs identifier is the classic off-by-semantics bug in asset pipelines. When two schemes both 'have numbers', test which one the original actually dereferences - here a single audit commit fixed a whole artifact family ('the wrong-mesh wedges fixed'). · <em>Evidence:</em> <code>git log 2026-10-06 'The wall-audit wedge root: the wall modelId = the oki DIRECTORY index (the archive-order ALMS entry), not the (area,model) token - the wrong-mesh wedges fixed'</code></span></p><p><strong>Plane-residency checks: reserved-but-unuploaded texture ids are nonzero</strong> <span class='small'>(2026-10-06)</span><br>Cityscape planes (the D0/D1 texture planes) drew untextured because the residency check treated 'id != 0' as 'resident'. Reserved texture slots held nonzero ids for textures that had never been uploaded.<br><span class='small'><em>Root cause:</em> The original reserves texture ids at registration and uploads later; zero-checking conflates 'unassigned' with 'assigned-but-pending'. Fix: track upload completion, not id allocation ('the reserved-but-unuploaded texture ids are nonzero'), landing the 'cityscape renders textured' milestone. · <em>Lesson:</em> Resource lifecycles have a reserved state between absent and ready. Any 'is it loaded?' check must ask the state that actually gates sampling, or the bug appears only on the frames between registration and upload - which, in a streaming engine, is every frame that matters. · <em>Evidence:</em> <code>git log 2026-10-06 'render: fix the plane-residency checks - the reserved-but-unuploaded texture ids are nonzero' and 'docs: the residency-fix milestone - the cityscape renders textured'</code></span></p><p><strong>The 'sprite pool exhausted' hypothesis, tested and falsified</strong> <span class='small'>(2026-10-23)</span><br>Grade-panel sprites did not render; the obvious suspect was entryFastSprite pool exhaustion. The DGF_GRADE_DBG diagnostic settled it in one run: the pool is healthy (cap=450, used=174, avg scan 1.4) and all TXM heads resolve. The real chain: game2dBindSession was never called (914 registered textures, null manager), the porting agents hadn't ported the creation tail (6/43 sprites vs the original's 43), and the primCommandList was always empty - six root causes closed by 2026-10-29.<br><span class='small'><em>Root cause:</em> Not exhaustion but an unbound session singleton plus a never-ported creation block plus an empty command list (poly pool seams unbound, a 32-bit-truncated win handle SEGV, missing DALPrimAdd seams). · <em>Lesson:</em> Pool-exhaustion theories are cheap to disprove with a counter dump - do that before refactoring anything. And 'it renders on the title screen' proves nothing about the in-game session: the boot path registered textures the game session never bound. · <em>Evidence:</em> <code>git log 2026-10-23 'the DGF_GRADE_DBG sprite-pool diagnostic which settled the sprite-count question: the pool is HEALTHY (cap=450 used=174 ... not exhausted)'; 2026-10-23 'the game2d session bind (queueGameSp 0x1d19d4) ... never called anywhere'; 2026-10-29 'the 2D prim path end-to-end - ... SIX root causes fixed'</code></span></p></div></details>
+<div class="takeaway"><span class="lbl">Takeaway</span>The project's CI caught compile errors that only appeared on a fresh download (a warm local build hid them for weeks). The deep A/B comparison job was replaced with a simple video of the game playing, which people actually watched.</div>
+<div class="footnav"><a href="phase-cleanroom.html">← Phase 2</a><a href="phase-swarm.html">Phase 4 →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 4 · The Claude Swarm · LLM RE &amp; Reimplementation</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="phase-swarm.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Phase 4 · Oct 16 – Nov 7, 2026 · Claude Code</div>
+  <h1>Phase 4: one session, one standing goal, a worktree swarm</h1>
+  <div class="lede">A single Claude Code session ran three weeks against a session-scoped goal, with a swarm of subagents, one git worktree per agent, and a user who supplied machines, watched the screen over RDP, and filed defects from the couch. It ran in parallel with the omp grind session in the same repository.</div>
+  <div class="meta">Session <code>001131ca-115d-4c64-8a70-68c32451ed35</code>: 186&nbsp;MB transcript, 56,411 events (Oct 16 02:49Z → Nov 5 21:17Z), 287 subagent transcripts, 87 real user prompts. Main thread: Haiku&nbsp;5.5 → (19-message Opus window) → Sonnet&nbsp;5.5; swarm: Sonnet + Haiku.</div>
+</div>
+
+<h2 id="goal"><span class="secno">1.</span>The standing goal, as a Stop hook</h2>
+<p>At session start the user installed a <span class="ev" data-tip="The goal text is 2,055 characters long, installed as a session Stop hook at 2026-10-16 02:54Z">2,055-character goal</span> as a session Stop hook. It first appears in the transcript at 02:54:49Z. The
+hook is a completion condition the harness re-checks every time the agent tries to stop:</p>
+
+<div class="prompt-ref">The standing goal was set: the implementation&#x27;s graphics are corrupted compared to the original; find out why and fix everything until they match. <span class="prompt-orig" data-tip="&quot;The implementation&#x27;s menu and in game graphics are completely different and corrupted compare to the original game. Find out why and fix all the graphical and menu glitches. The menu and the ingame graphic should be identical. … play and record the original on a segment, identify all the objects in each frame (track, ballast, passengers, platforms, cars, catenary, fences, signs, plantations, bridges, signal posts)… then play the exact same segment on the implementation; per frame the object should be visually identical… Don&#x27;t run the implementation locally — run it on [the impl box]; original">show original prompt</span>
+<span class="who">goal · installed 2026-10-16 02:54Z</span></div>
+
+<p>The harness then emitted <strong><span class="ev" data-tip="183 &quot;Goal check-in&quot; events across three weeks, about one per 2.7 hours">183 "Goal check-in" events</span></strong> across three weeks (≈ one per 2.7 h). The operator's job shifted from tasking to steering. The session took <span class="ev" data-tip="87 real user prompts in the main thread, most of them new defects or rig changes">87 real prompts</span>, most of them new
+defects or rig changes.</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>A single goal paragraph (installed as a Claude Code stop hook) kept a team of 67 agent instances focused on graphics fixes for three weeks.</div>
+<h2 id="swarm"><span class="secno">2.</span>Swarm mechanics</h2>
+<div class="prompt-ref">The agent was asked to spawn multiple subagents to debug different parts of the graphics engine at the same time. <span class="prompt-orig" data-tip="&quot;spawn multiple subagents to concurrently debug different parts of the graphical engine for bugs/issues.&quot;">show original prompt</span>
+<span class="who">user · 2026-10-16 13:03Z</span></div>
+<div class="prompt-ref">Parallel debugging was requested, with instructions to keep going until told to stop. <span class="prompt-orig" data-tip="&quot;Can you parallelize the debugging?&quot; → &quot;parallelize the debugging until I tell you to stop&quot;">show original prompt</span>
+<span class="who">user · 2026-10-17 / 10-18</span></div>
+
+<p>Six same-day subsystem audits spawned (textures/image decoding, shaders/GL state, the
+draw-packet pipeline, menus/2D&nbsp;UI, in-game scene objects, HUD/overlays/fades). The main
+transcript's tool mix quantifies the pattern: <span class="ev" data-tip="Distinct tool calls in the main transcript: Bash 1,748, SendMessage 812, Agent 98, TaskStop 77, Edit 82, plus Ghidra/BinaryNinja/ReVa decompile calls"><strong>Bash 1,748 · SendMessage 812 ·
+Agent 98 · TaskStop 77 · Edit 82</strong> distinct tool calls</span>, plus Ghidra/BinaryNinja/ReVa decompile calls.
+<span class="ev" data-tip="895 agent-to-agent message records, in the form &quot;Another Claude session sent a message…&quot;">895 records</span> are agent-to-agent messages ("Another Claude session sent a
+message…"). In one case an agent corrected all peers that the reference Osaki capture had been
+re-cut, so everyone re-baselined.</p>
+
+<p>Each agent worked in its own git worktree under
+<code>.claude/worktrees/agent-*</code>. The phase logged <span class="ev" data-tip="67 git worktrees and 166 worktree refs over the phase, one audit agent each">67 worktrees / 166 worktree refs</span>,
+with merge ladders like the <code>land_b…land_p</code> + <code>land_all</code> series re-basing subsystem lines onto master. A
+mid-phase audit found <span class="ev" data-tip="A mid-phase audit found 58 ungated commits from a second session and forced a re-gate">58 ungated commits</span> from a second session and forced a
+re-gate. The swarm polices itself.</p>
+
+<p>The chart below shows the merge ladder from worktrees to master.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 960 340" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<defs>
+<marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+</defs>
+<rect x="270" y="16" width="420" height="34" rx="5" fill="var(--surface2)" stroke="var(--border)"><title>The main Claude Code session: one integration lane that ran the merges</title></rect>
+<text x="480" y="37" text-anchor="middle" font-size="12" fill="var(--fg)">main session (Claude Code, one integration lane)</text>
+<line x1="480" y1="50" x2="480" y2="76" stroke="var(--muted)" marker-end="url(#ar1)"/>
+<rect x="60" y="80" width="720" height="72" rx="6" fill="none" stroke="var(--c4)"><title>67 git worktrees / 166 worktree refs over the phase, one audit agent each</title></rect>
+<text x="420" y="99" text-anchor="middle" font-size="11" fill="var(--muted)">67 git worktrees, one audit agent each</text>
+<g fill="var(--surface2)" stroke="var(--c4)">
+<rect x="90" y="108" width="170" height="30" rx="4"><title>Each agent-audit branch lived in its own git worktree</title></rect>
+<rect x="300" y="108" width="170" height="30" rx="4"/>
+<rect x="510" y="108" width="170" height="30" rx="4"/>
+</g>
+<rect x="700" y="108" width="50" height="30" rx="4" fill="none" stroke="var(--muted)" stroke-dasharray="3 2"/>
+<text x="175" y="127" text-anchor="middle" font-size="10" fill="var(--fg)">agent-audit branch</text>
+<text x="385" y="127" text-anchor="middle" font-size="10" fill="var(--fg)">agent-audit branch</text>
+<text x="595" y="127" text-anchor="middle" font-size="10" fill="var(--fg)">agent-audit branch</text>
+<text x="725" y="127" text-anchor="middle" font-size="11" fill="var(--muted)">...</text>
+<text x="792" y="118" font-size="10" fill="var(--muted)">895 inter-agent</text>
+<text x="792" y="130" font-size="10" fill="var(--muted)">messages</text>
+<g stroke="var(--muted)" marker-end="url(#ar1)">
+<line x1="96" y1="152" x2="96" y2="192"/>
+<line x1="224" y1="152" x2="224" y2="192"/>
+<line x1="352" y1="152" x2="352" y2="192"/>
+<line x1="480" y1="152" x2="480" y2="192"/>
+<line x1="608" y1="152" x2="608" y2="192"/>
+<line x1="736" y1="152" x2="736" y2="192"/>
+</g>
+<g fill="var(--surface2)" stroke="var(--border)">
+<rect x="46" y="196" width="100" height="30" rx="4"><title>Merge rung land_b: re-base a subsystem line onto master</title></rect>
+<rect x="174" y="196" width="100" height="30" rx="4"/>
+<rect x="302" y="196" width="100" height="30" rx="4"/>
+<rect x="430" y="196" width="100" height="30" rx="4"/>
+<rect x="558" y="196" width="100" height="30" rx="4"/>
+<rect x="686" y="196" width="100" height="30" rx="4"/>
+</g>
+<text x="96" y="215" text-anchor="middle" font-size="11" fill="var(--fg)">land_b</text>
+<text x="224" y="215" text-anchor="middle" font-size="11" fill="var(--fg)">land_c</text>
+<text x="352" y="215" text-anchor="middle" font-size="11" fill="var(--fg)">land_d</text>
+<text x="480" y="215" text-anchor="middle" font-size="11" fill="var(--fg)">land_e</text>
+<text x="608" y="215" text-anchor="middle" font-size="11" fill="var(--fg)">land_f</text>
+<text x="736" y="215" text-anchor="middle" font-size="11" fill="var(--fg)">land_p</text>
+<g stroke="var(--muted)" marker-end="url(#ar1)">
+<line x1="146" y1="211" x2="170" y2="211"/>
+<line x1="274" y1="211" x2="298" y2="211"/>
+<line x1="402" y1="211" x2="426" y2="211"/>
+<line x1="530" y1="211" x2="554" y2="211"/>
+<line x1="658" y1="211" x2="682" y2="211"/>
+<line x1="786" y1="211" x2="810" y2="211"/>
+<line x1="864" y1="226" x2="864" y2="276"/>
+</g>
+<rect x="814" y="196" width="100" height="30" rx="4" fill="var(--surface2)" stroke="var(--border)"><title>Merge rung land_all: final sweep of remaining lines</title></rect>
+<text x="864" y="215" text-anchor="middle" font-size="11" fill="var(--fg)">land_all</text>
+<rect x="794" y="280" width="140" height="34" rx="5" fill="var(--surface2)" stroke="var(--accent)"><title>Master: every line of work landed through the ladder</title></rect>
+<text x="864" y="301" text-anchor="middle" font-size="12" fill="var(--fg)">master</text>
+</svg>
+<div class="cap">One integration lane, daily merge rungs. Agents messaged each other instead of meeting, and every line of work landed through the ladder rather than straight to master.</div>
+</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span><span class="ev" data-tip="67 git worktrees and 895 agent-to-agent messages over the phase">67 git worktrees and 895 agent-to-agent messages</span> let 60+ parallel debugging efforts run at the same time in one repo. Everything merged back through a ladder of named branches.</div>
+<h2 id="rigs"><span class="secno">3.</span>The machines were supplied by the operator</h2>
+<table class="tbl">
+<tr><th>Date</th><th>Rig</th><th>Role</th></tr>
+<tr><td>Oct 16</td><td>an EC2 ARM instance + the reference RPi5</td><td>armhf builds; reference captures of the original; <code>rpi5_build.sh</code>/<code>rpi5_inplay.sh</code> with build/run slots, MAE-per-region scoring, stall watchdogs</td></tr>
+<tr><td>Oct 18 16:56</td><td>Windows box (SSH, key <code>~/.ssh/id_windows</code>)</td><td>"Can you ssh into a Windows machine … and debug it yourself?" — first Windows debugging; froze blank under RDP</td></tr>
+<tr><td>Oct 18 23:11</td><td>Windows GPU box (RDP, no SSH)</td><td>"You can set it up once you login with RDP" — the agent installed its own OpenSSH server; became the user's observation window</td></tr>
+<tr><td>Oct 20 23:00</td><td>M3 MacBook (SSH over a local tunnel, port 8822)</td><td>runs the original ARM binary <em>natively</em> — a third reference platform</td></tr>
+</table>
+
+<p>The choreography detail: <em>"Can you just take a screenshot periodically while controlling
+the game via ssh?"</em>, <em>"Can you just alt-tab to the main game window instead? also why
+does the dos window pop up over the game?"</em>, <em>"The keyboard key to progress is
+Enter"</em>. By Nov 5 the RPi5 ran at <span class="ev" data-tip="The reference RPi5 ran at load 9-10 by Nov 5, with named gate queues such as sigl4, limfix, camroll4, aud12g">load 9–10</span> with named gate queues
+(<code>sigl4</code>, <code>limfix</code>, <code>camroll4</code>, <code>aud12g</code>…). The
+agents evicted <span class="ev" data-tip="7 GB of agent scratch evicted from the RPi5's /tmp, which had reached 99% full">7&nbsp;GB of agent scratch</span> off a 99%-full <code>/tmp</code>.</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>Windows computers were provided, a Mac, and cloud ARM servers as test machines. The agents installed their own SSH servers on them and used each one to reproduce and fix specific bugs.</div>
+<h2 id="defects"><span class="secno">4.</span>The operator's defect log as tester</h2>
+<p>While agents drove the GPU box, the human watched and reported. Each report became a
+work item:</p>
+
+<div class="tl">
+  <div class="ev"><span class="d">Oct 20 00:36</span><span class="t">Run-start family.</span><ul>
+<li>HUD blinking</li>
+<li>Speed-limit value flickering</li>
+<li>Odometer pegged at max</li>
+<li>Now clock ~6&nbsp;h ahead of Arv</li>
+<li>Camera parked on a grey strip</li>
+<li>Door-close/start-play sequence never fired</li>
+</ul></div>
+  <div class="ev"><span class="d">Oct 20 01:13–02:12</span><span class="t">In-drive family.</span><ul>
+<li>~400&nbsp;ms periodic freezes</li>
+<li>Wrong speed/time readouts</li>
+<li>Missing catenary</li>
+<li>Missing other running trains</li>
+<li>Rail crossings flickering in/out</li>
+<li>Next-stop name stuck on "Shinagawa"</li>
+<li>Signs missing content (speed limits)</li>
+<li>Gradient HUD element missing</li>
+</ul></div>
+  <div class="ev"><span class="d">Oct 20 12:52</span><span class="t">ATC storm.</span><p>At the speed limit, multiple ATC warnings fired simultaneously, score dropped to 0, game over.</p></div>
+  <div class="ev"><span class="d">Oct 21 02:28</span><span class="t">Premature station stop.</span><p>"whenever a train is close to a stop at a station, the game treats the train has come to a complete stop and jumps to the station stop summary, even though the train is still moving slowly." Also: camera jerk on curves (12:18). "Check if the audio work" (12:23).</p></div>
+  <div class="ev"><span class="d">Oct 27 15:02</span><span class="t">SubChoose submenu.</span><p>"the submenu, after selecting a Diagram to play, was missing" (the Oct 27 report), ordered fixed across Yamanote/Osaka/Tokaido flows. A dedicated agent closed it Oct 28.</p></div>
+</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The most useful bug reports came from the user watching the game on screen and saying what looked wrong ("the headlight isn't showing", "the HUD has a black triangle"). Each one became a precise, fixable task.</div>
+<h2 id="landed"><span class="secno">5.</span>What landed (~1,190 commits, Oct 16 → Nov 5)</h2>
+<table class="tbl">
+<tr><th>Days</th><th>Theme</th></tr>
+<tr><td>Oct 16–17</td><td>navi strip ported whole (<code>initNavi</code>/<code>procNavi</code>, limit/signal/station-marker placers at exact addresses), behind <code>DGF_NAVI_WIRED</code></td></tr>
+<tr><td>Oct 18–19</td><td>Windows 64-bit crash fixes; <strong>other-train (taikou) system</strong> (<code>makeTaikouList</code>/<code>TaikouControl</code>); door-close clock rewind; event-frame/carlight/reaction knobs default-on</td></tr>
+<tr><td>Oct 20–21</td><td>result-screen frame sync; start loading display; <strong>audio stack</strong> (PCM chime map, SeMan voice layer, rewritten mixer, horn + ATS tones from the ELF's SE bank); cab roll/sway; camera popup icon</td></tr>
+<tr><td>Oct 22–25</td><td>grade-panel saga — sprites not rendering → pool/TXM diagnosis → the missing <strong>2D prim draw path</strong> implemented; station-result walk rewritten frame-for-frame</td></tr>
+<tr><td>Oct 26</td><td>cross-line playtest: 5 lines, 53 rows, zero segfaults</td></tr>
+<tr><td>Oct 27–28</td><td>253 commits: Options sub-pages, Museum rings, list decide/close animations, chainscore</td></tr>
+<tr><td>Nov 1–3</td><td>conductor first-departure lecture display end-to-end (kanji glyph engine 0x1e1f44, T4-nibble TXM decode); departure intro residuals; reverse-run events</td></tr>
+<tr><td>Nov 4–5</td><td>sun flare models; <code>limSpeed</code> = the original's 27-float table; replay camera rigs 6–35; <strong>frozen-at-stop class fixed fleet-wide</strong> (Tokaido d01 3400&nbsp;s freeze); Windows "no audio" root-caused to a muted Realtek endpoint; area-pack run-init fix (the Yamanote row-7 missing-buildings defect); title↔TOP flow, save/diagram unlock chain</td></tr>
+</table>
+
+<h2 id="limits"><span class="secno">6.</span>Running on rations: limits, models, endpoint</h2>
+<p>Twenty-one <span class="ev" data-tip="21 &quot;[Goal paused]&quot; events across 7 days: 10 usage-limit cut-offs (Oct 17, 21, 27 twice, 28, Nov 5 twice) plus 11 unmet-goal pauses">"[Goal paused]" events</span> hit the session across 7 days. Ten were usage-limit cut-offs (Oct 17, 21×2, 27×2, 28×2, Nov 5×3) and eleven were unmet-goal pauses. Each was followed by
+the user's canned "usage limit has reset… continue, do not repeat completed work". That
+auto-continue loop kept the session alive across quota windows. Model use contradicts the
+assumption that a frontier model carried the main thread. The record shows
+Haiku&nbsp;5.5 for the first three days (<span class="ev" data-tip="6,712 assistant events on Haiku 5.5 in the main thread's first three days">6,712 assistant events</span>). A 19-message
+Opus window followed on Oct 16, then Sonnet&nbsp;5.5 ("xhigh" effort)
+for the rest. The swarm ran Sonnet/Haiku. The transcript's last event is Nov 5 21:17Z, with
+three audits still running and <span class="ev" data-tip="17 gate tests were green when the transcript's last event landed on Nov 5 21:17Z">17 gate tests green</span>. The repo's Nov 6–7 Chuo course commits
+belong to the successor omp sessions [INFERENCE from session mtimes].</p>
+
+<div class="callout"><span class="t">What this phase established</span>
+A standing goal can hold a swarm on-target for weeks. Git worktrees make 60+ concurrent agent
+lines mergeable. Agent-to-agent messaging replaces a human dispatcher. And a human watching a
+real screen over RDP is the best defect detector in the loop: every "it looks
+wrong" from the couch became a precise, fixable ticket. Meanwhile the two-fleet setup (Claude
+swarm + omp grind in one repo) was deliberately exploited. On Oct 22 the user told omp,
+<em>"Another LLM has fixed many of the issues. an ARM based Macbook was provided… and a
+Windows machine at ssh://[Windows GPU box]"</em>, moving both findings and hardware
+between fleets.</div>
+
+<details class="diag"><summary>Notable failures &amp; designs observed in this phase (9)</summary><div class="body"><p><strong>The ATC warning storm: every alarm fires at once, score to zero</strong> <span class='small'>(2026-10-20)</span><br>User watching a Windows box's screen: the train reaches the speed limit and immediately multiple ATC/speed-limit warnings fire simultaneously, deducting the score to 0 and ending the game.<br><span class='small'><em>Root cause:</em> The warning/limiter event path batch-fired the whole warning queue at the limit crossing instead of stepping the original's staged warn state (the guide-badge/limit priming and announce event work of 2026-10-18 and the later ATC limit feed fixes address this family). Exact single fix commit not identified from the log [INFERENCE on the mechanism]. · <em>Lesson:</em> A state machine ported without its timing cadence becomes a combinational explosion: all states true in one tick. User reports from a live screen ('the operator was watching .123') were the highest-value defect stream of the whole phase - schedule humans to watch. · <em>Evidence:</em> <code>claude_user_main.txt 2026-10-20T12:52:14Z report; claude_swarm.md defect log; git log 2026-10-18 'events(frame): guide badge ... slot-1 speed limit priming and announce', 2026-11-03 'fix(hud): ... the ATC limit feed'</code></span></p><p><strong>Premature station-stop jump: a rolling train judged stopped</strong> <span class='small'>(2026-10-21)</span><br>User report: approaching a station, the game treated the still-creeping train as fully stopped and jumped to the stop summary while it was visibly moving.<br><span class='small'><em>Root cause:</em> The station-stop judgement branch compared stop conditions with too-loose thresholds/latch order relative to the original's eventStopLine rule; the Oct 20-21 'station-stop judgement fidelity' merge (eventStopLine rule, InitTimeCtl leg-start clock step, fade re-seat) rebuilt the judgement against the original's sequence, later verified band-by-band against original captures (tools/lane stop_orig_cam.py, per-band numbers 2026-10-27). · <em>Lesson:</em> Stop judgement is a threshold-and-ordering problem: the same predicate with a different evaluation order produces a different game. The team verified the fix against original-captured per-band numbers, not against a feeling of 'looks right now'. · <em>Evidence:</em> <code>claude_user_main.txt 2026-10-21T02:28:08Z report; git log 2026-10-21 'Merge station-stop judgement fidelity: eventStopLine rule, InitTimeCtl leg start, fade re-seat'; 2026-10-27 station-stop chain note commits</code></span></p><p><strong>Camera jerk on curves: the view re-centering from lag</strong> <span class='small'>(2026-10-21)</span><br>User report: going around a curve the camera occasionally jerks toward the direction of travel 'as if re-centering itself and catching up from lag'.<br><span class='small'><em>Root cause:</em> Camera look-at handling through route joins lagged the train's yaw; the Oct 21 camera round instrumented it (DGF_CAMLOG per-sim/per-presented-frame camera log, cab look-at samples through the route walk) and reworked the cab roll/sway oscillators through route joins and the Start mode, with a DGF_CAB_SWAY=0 A/B knob to isolate draw offset from oscillator state. · <em>Lesson:</em> Perceptual motion bugs need a per-frame camera log to be diagnosable at all; 'jerky' is not a reproducible input until you can diff camera state per sim frame vs per presented frame. The A/B knob (sway off) cleanly splits 'the oscillators are wrong' from 'the draw applies them wrong'. · <em>Evidence:</em> <code>claude_user_main.txt 2026-10-21T12:18:43Z report; git log 2026-10-21 'camera: DGF_CAMLOG per-sim-frame / per-presented-frame camera log', 'camera: the cab roll and the cab sway oscillators run through route joins and the Start mode'</code></span></p><p><strong>The station-result panel at the wrong scale: neither transform matches the original</strong> <span class='small'>(2026-10-24)</span><br>The text-scaling regression: after wiring the native SpBase transform, the panel's sprites and text landed at y~440-710 instead of the original's y~352-511. Measured original scale ~1.257 (canvas 280-401 to screen 352-504) matched neither the native 1.714 (720/420) nor the legacy 1.0.<br><span class='small'><em>Root cause:</em> The original's 2D window maps its canvas to a screen sub-region via HwgpMain viewport parameters (scale+offset), not a full-height scale; both impl transforms were plausible approximations of the wrong law. Resolution required the original's draw-time positions; the investigation ran as a gated A/B (DGF_GRADE_LEGACY=1). · <em>Lesson:</em> Two wrong transforms that bracket the right answer (1.0 and 1.714 around 1.257) look like a tuning problem but are a missing-viewport-parameter problem. Measure the original's on-screen rectangle and solve for the transform; do not interpolate. · <em>Evidence:</em> <code>git log 2026-10-24 'docs: the panel placement finding - the ORIG's panel occupies the screen y~352-511 ... the canvas scaled by 720/420'; 2026-10-25 'feat(status-screens): the panel sprite transform A/B infrastructure ... the ORIG's 2D window = neither'</code></span></p><p><strong>SubChoose submenu: same page, different arrows, invisible without its tables</strong> <span class='small'>(2026-10-23)</span><br>After confirming a Diagram, the direction-chooser submenu (SubChoose, inner/outer loop) rendered near-black (capture mean 13,13,7 vs LineSelect's 27,31,25) and the flow stalled until a second Enter. It was re-reported on Oct 27 with orders all SubChoose-family flows fixed.<br><span class='small'><em>Root cause:</em> maybeBuildMenuSprites' prepareRouteMenuTables gate covered only LineSelect - but SubChoose is the SAME line/diagram page with only the flanking-arrow meaning changed, and needs the route glyph tables bound identically. After the gate fix, the forced-boot capture matched LineSelect with 3/5564 differing points (the arrow posture). · <em>Lesson:</em> When two screens are the same asset with different state, they share every binding - gate them together. The team verified the fix by capture-mean equality plus a sample-point diff, the right precision for 'looks the same' claims. Related: an earlier clean-up (2026-08-16) had removed SubChoose as a 'fabricated' screen; the original's flow later proved it real - documented reversals are part of clean-room work. · <em>Evidence:</em> <code>git log 2026-10-23 'fix(menu): the missing direction-chooser submenu after the diagram confirm (the user report) ...'; 2026-10-27 'menu: the route-select page Normal Mode replaces the fabricated direction chooser (SubChoose)'; claude_swarm.md 10-27 15:02 and 21:30 reports</code></span></p><p><strong>Kanji lecture text: u8 wrap + int promotion turned spaces into loop exits</strong> <span class='small'>(2026-11-03)</span><br>The conductor's first-departure lecture display rendered wrong in four independent ways: <br>• Text turned cyan and truncated at spaces (the ~c colour escape)<br>• The girl close-up art decoded as garbage 'two poses' (T4 pieces read as 8-bit)<br>• Earlier glyph records vanished when a new record opened<br>• The searchKanjiOffset body was a wrong clean-room guess<br><span class='small'><em>Root cause:</em> (1) The ORIG's byte-register skip relies on u8 wraparound; C int promotion turned every space/comma into a loop exit. (2) The lect 0x1414 pieces are 4-bit T4 - an 8-bit read interleaved two texels per pixel. (3) The put engine's 320-cell array is overwritten per record open; the port needed persistent glyph records plus releaseAllGlyphRecords at word-menu close. (4) The real fix chain: entryKanji 0x1e1f44 byte-exact, FontTransImage bake, jt22.txm/pak atlas, searchKanjiOffset 0x1e24ec decompile replacing the guess. · <em>Lesson:</em> u8 wraparound and int promotion are semantically load-bearing in the original - a 'correct' C port that promotes to int changes behaviour. And a wrong guessed decode (the girl pages) produces plausible-looking garbage that reads as a data problem; decompile the real function before guessing. · <em>Evidence:</em> <code>git log 2026-11-03 'feat(lecture): the conductor first-departure lecture display wired end to end - ... entryKanji 0x1e1f44 byte-exact ...' and 'fix(lecture): the lecture display A/B re-take - the per-record verdicts + the four display fixes'</code></span></p><p><strong>The frozen-at-stop class: one authored-model latch, fleet-wide symptom</strong> <span class='small'>(2026-11-04)</span><br>Tokaido d01 froze for 3400 s at a stop; the autodrive's restart/creep and brake-step discipline (2026-11-03) mitigated it, but the fleet-wide fix (2026-11-04) resolved the authored-model stop latch itself.<br><span class='small'><em>Root cause:</em> A latch in the authored train model's stop handling never released on that diagram's geometry, so the stop state never advanced. Class-level diagnosis (same symptom across diagrams) led to fixing the latch once instead of per-diagram workarounds. · <em>Lesson:</em> When the same freeze appears across many diagrams, name the class and fix the mechanism, not the instances. The intermediate autodrive-side fix (creep discipline) was a legitimate mitigation but was explicitly superseded a day later by the real fix - keep both in the log so the workaround does not get mistaken for the cure. · <em>Evidence:</em> <code>git log 2026-11-03 'fix(harness): the frozen-at-stop class - the autodrive restart/creep + the brake-step discipline (the Tokaido d01 3400 s freeze)'; 2026-11-04 'fix(autodrive): the frozen-at-stop class resolved fleet-wide - the authored-model stop latch'</code></span></p><p><strong>Windows 'no audio': the game played to a muted endpoint OpenAL cannot see</strong> <span class='small'>(2026-11-04)</span><br>The Windows build looked silent from inside the app: device opened OK, mixer played, loopback WAVs were non-silent - yet the user heard nothing. The PC's default render endpoint (Realtek Speaker/HP) was mute=1 volume=0.000.<br><span class='small'><em>Root cause:</em> OpenAL sits above the OS endpoint mixer and cannot see (or fix) endpoint mute/volume. The whole fix is a diagnostic tool: tools/win_audio_check.cpp reports endpoint volume/mute, captures the live endpoint mix while the game plays, and unmutes/sets the level (verified: gameplay capture peak=32768 rms=17466 after unmute). · <em>Lesson:</em> 'No audio' has at least three layers - device open, mix content, endpoint state - and the top layer is owned by the OS, not the app. Verify at the layer the user actually hears (endpoint loopback capture), and ship the checker, because the next machine will be muted again. · <em>Evidence:</em> <code>git log 2026-11-04 'tools(win): the Windows no-audio diagnosis + the endpoint checker ...'; claude_swarm.md 11-04 entry</code></span></p><p><strong>The phantom-count bug: route metadata overcounted diagrams</strong> <span class='small'>(2026-11-01)</span><br>The harness sized the autoplay 'all-diagram' sweeps from route metadata claiming 126 diagrams (e.g. '30-row Yamanote', '32-row Chuo'). Cross-checking against the real menus found the true counts: Yamanote 10, Chuo 14, Osaka 4, Tokaido 18, Conductor 3-4 (~49 diagrams).<br><span class='small'><em>Root cause:</em> The diagram-select metadata (per-line row counts 32/28/32) systematically overcounted; the sweep harness trusted metadata instead of enumerating the menus. · <em>Lesson:</em> Enumerate the real state, never trust cached counts: the same principle as the coverage gate's comment-stripping. Reported completion numbers shrank 126→49 while staying 'zero defects'. · <em>Evidence:</em> <code>git log 2026-11-01/02: 'the phantom-count bug = the systematic (the metadata 32/28/32 vs the real 14/18/3-4)'; 'all 5 lines swept, ~49 real diagrams, ZERO GAME DEFECTS'</code></span></p></div></details>
+<div class="takeaway"><span class="lbl">Takeaway</span>The Claude agent swarm kept working through 10 usage-limit pauses in 5 days by auto-resuming. The main thread ran on Claude Haiku 5.5, a small model, not the biggest one.</div>
+<div class="footnav"><a href="phase-byteexact.html">← Phase 3</a><a href="phase-web.html">Phase 5 →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

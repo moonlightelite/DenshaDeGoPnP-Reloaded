@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Statistics · All Harnesses</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="tokens.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Process Report · Token Accounting</div>
+  <h1>Token statistics: what every model read and wrote</h1>
+  <div class="lede">Full token accounting across all three harnesses and 19 model/gateway combinations: 189 million output tokens, 14 billion direct input tokens, and 60 billion cache-read tokens.</div>
+  <div class="meta">Source: omp session transcripts (501 files, per-event token counts), Claude Code transcript (usage fields), Codex session transcripts (cumulative token_count events).</div>
+</div>
+
+<h2 id="summary"><span class="secno">1.</span>Grand totals by harness</h2>
+<table class="tbl">
+<tr><th>Harness</th><th>Output tokens</th><th>Input (non-cache)</th><th>Cache-read</th><th>Total processed</th></tr>
+<tr><td>omp (all sessions + workpools)</td><td class="num">167,417,591</td><td class="num">13,844,184,505</td><td class="num">50,796,997,554</td><td class="num">64,808,599,650</td></tr>
+<tr><td>Claude Code (main transcript)</td><td class="num">12,443,572</td><td class="num">22,524</td><td class="num">4,399,490,596</td><td class="num">4,411,956,692</td></tr>
+<tr><td>Codex (49 sessions)</td><td class="num">9,011,864</td><td class="num">178,312,866</td><td class="num">4,723,139,200</td><td class="num">4,901,452,066</td></tr>
+<tr><td><strong>Total</strong></td><td class="num"><strong>188,873,027</strong></td><td class="num"><strong>14,022,519,895</strong></td><td class="num"><strong>59,919,627,350</strong></td><td class="num"><strong>74,122,008,408</strong></td></tr>
+</table>
+<p>Every output token cost 74 input tokens on average (excluding cache-read); 391 including cache-read. 81% of input tokens were served from cache rather than re-processed.</p>
+
+<div class="svgwrap">
+<svg viewBox="0 0 940 220" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<text x="20" y="16" font-size="11" fill="var(--muted)">Output tokens by harness (millions)</text>
+<rect x="60" y="30" width="260" height="30" fill="var(--c1)"><title>omp: 167.4M output tokens</title></rect>
+<text x="330" y="50" font-size="12" fill="var(--fg)">omp: 167.4M (89%)</text>
+<rect x="60" y="70" width="19" height="30" fill="var(--c2)"><title>Claude Code: 12.4M output tokens</title></rect>
+<text x="85" y="90" font-size="12" fill="var(--fg)">Claude Code: 12.4M (7%)</text>
+<rect x="60" y="110" width="14" height="30" fill="var(--c3)"><title>Codex: 9.0M output tokens</title></rect>
+<text x="80" y="130" font-size="12" fill="var(--fg)">Codex: 9.0M (5%)</text>
+<text x="60" y="165" font-size="10" fill="var(--muted)">Total: 188.9M output tokens across all three harnesses</text>
+<text x="60" y="180" font-size="10" fill="var(--muted)">omp includes workpool subagent transcripts; Claude Code includes 287 subagent transcripts</text>
+</svg>
+</div>
+
+<h2 id="omp"><span class="secno">2.</span>omp sessions: per-model breakdown</h2>
+<p>Each model's token usage across all omp sessions and workpool transcripts. Input tokens are what was sent to the model (context + user messages + tool results). Cache-read tokens are repeated context served from cache instead of re-processed.</p>
+<table class="tbl">
+<tr><th>Model</th><th>Serving</th><th>Events</th><th>Output</th><th>Input (non-cache)</th><th>Cache-read</th><th>Total</th></tr>
+<tr><td>Qwen3.8-27B</td><td>vLLM RTX 6000 (FP16)</td><td class="num">68,096</td><td class="num">95,406,493</td><td class="num">12,370,075,394</td><td class="num">327,981,574</td><td class="num">12,793,463,461</td></tr>
+<tr><td>GLM-5.3-Flash</td><td>vLLM RTX 6000 (NVFP4) + z-ai</td><td class="num">102,929</td><td class="num">28,434,024</td><td class="num">810,514,896</td><td class="num">33,055,103,703</td><td class="num">33,894,052,623</td></tr>
+<tr><td>gpt-5.6-luna</td><td>omp workpool (cloud)</td><td class="num">56,792</td><td class="num">18,087,411</td><td class="num">164,705,902</td><td class="num">6,963,046,528</td><td class="num">7,145,839,841</td></tr>
+<tr><td>DeepSeek-V4-Flash</td><td>litellm (remote)</td><td class="num">26,327</td><td class="num">13,282,621</td><td class="num">28,568,996</td><td class="num">9,900,845,824</td><td class="num">9,942,697,441</td></tr>
+<tr><td>Qwen3.8-27B-GGUF</td><td>llama.cpp via litellm</td><td class="num">2,473</td><td class="num">6,534,641</td><td class="num">33,209,353</td><td class="num">227,672,186</td><td class="num">267,416,180</td></tr>
+<tr><td>Qwen3.8-27B-INT8</td><td>vLLM RTX 3090</td><td class="num">3,736</td><td class="num">4,732,854</td><td class="num">419,543,804</td><td class="num">0</td><td class="num">424,276,658</td></tr>
+<tr><td>GLM-5.2-IQ2_XXS</td><td>llama.cpp via litellm</td><td class="num">1,479</td><td class="num">711,451</td><td class="num">13,613,937</td><td class="num">259,990,963</td><td class="num">274,316,351</td></tr>
+<tr><td>Other (vision, Q8, astra, opus, misc)</td><td>various</td><td class="num">848</td><td class="num">228,096</td><td class="num">3,952,223</td><td class="num">62,356,776</td><td class="num">66,537,095</td></tr>
+<tr><td><strong>omp total</strong></td><td></td><td class="num"><strong>262,680</strong></td><td class="num"><strong>167,417,591</strong></td><td class="num"><strong>13,844,184,505</strong></td><td class="num"><strong>50,796,997,554</strong></td><td class="num"><strong>64,808,599,650</strong></td></tr>
+</table>
+
+<div class="svgwrap">
+<svg viewBox="0 0 940 280" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<text x="20" y="14" font-size="11" fill="var(--muted)">Output tokens per model (millions, omp sessions only)</text>
+<g font-size="11">
+<text x="180" y="38" text-anchor="end" fill="var(--fg)">Qwen3.8-27B</text><rect x="188" y="26" width="500" height="18" fill="var(--c1)"/><text x="694" y="40" fill="var(--muted)">95.4M</text>
+<text x="180" y="64" text-anchor="end" fill="var(--fg)">GLM-5.3-Flash</text><rect x="188" y="52" width="149" height="18" fill="var(--c2)"/><text x="343" y="66" fill="var(--muted)">28.4M</text>
+<text x="180" y="90" text-anchor="end" fill="var(--fg)">gpt-5.6-luna</text><rect x="188" y="78" width="95" height="18" fill="var(--c3)"/><text x="289" y="92" fill="var(--muted)">18.1M</text>
+<text x="180" y="116" text-anchor="end" fill="var(--fg)">DeepSeek-V4-Flash</text><rect x="188" y="104" width="70" height="18" fill="var(--c4)"/><text x="264" y="118" fill="var(--muted)">13.3M</text>
+<text x="180" y="142" text-anchor="end" fill="var(--fg)">Qwen3.8-27B-GGUF</text><rect x="188" y="130" width="34" height="18" fill="var(--c5)"/><text x="228" y="144" fill="var(--muted)">6.5M</text>
+<text x="180" y="168" text-anchor="end" fill="var(--fg)">Qwen3.8-27B-INT8</text><rect x="188" y="156" width="25" height="18" fill="var(--c6)"/><text x="219" y="170" fill="var(--muted)">4.7M</text>
+<text x="180" y="194" text-anchor="end" fill="var(--fg)">GLM-5.2-IQ2_XXS</text><rect x="188" y="182" width="4" height="18" fill="var(--muted)"/><text x="198" y="196" fill="var(--muted)">0.7M</text>
+<text x="180" y="220" text-anchor="end" fill="var(--fg)">All others</text><rect x="188" y="208" width="2" height="18" fill="var(--border)"/><text x="196" y="222" fill="var(--muted)">0.3M</text>
+</g>
+<text x="20" y="260" font-size="10" fill="var(--muted)">Qwen3.8-27B on the RTX 6000 produced 57% of omp output tokens (50.5% project-wide).</text>
+</svg>
+</div>
+
+<h2 id="cache"><span class="secno">3.</span>Cache-read tokens: the hidden cost</h2>
+<p>Every turn sends the full conversation context to the model. When the same context is sent again, the serving layer can serve it from cache instead of re-processing. Cache-read tokens are not free (they cost less than fresh input but still consume bandwidth and memory bandwidth), but they are much cheaper than non-cached input.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 940 240" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<text x="20" y="14" font-size="11" fill="var(--muted)">Cache-read tokens per model (billions)</text>
+<g font-size="11">
+<text x="180" y="42" text-anchor="end" fill="var(--fg)">GLM-5.3-Flash</text><rect x="188" y="30" width="500" height="18" fill="var(--c2)"/><text x="694" y="44" fill="var(--muted)">33.1B</text>
+<text x="180" y="68" text-anchor="end" fill="var(--fg)">DeepSeek-V4-Flash</text><rect x="188" y="56" width="150" height="18" fill="var(--c4)"/><text x="344" y="70" fill="var(--muted)">9.9B</text>
+<text x="180" y="94" text-anchor="end" fill="var(--fg)">gpt-5.6-luna</text><rect x="188" y="82" width="105" height="18" fill="var(--c3)"/><text x="299" y="96" fill="var(--muted)">7.0B</text>
+<text x="180" y="146" text-anchor="end" fill="var(--fg)">Qwen3.8-27B (FP16)</text><rect x="188" y="134" width="5" height="18" fill="var(--c1)"/><text x="199" y="148" fill="var(--muted)">0.3B</text>
+<text x="180" y="172" text-anchor="end" fill="var(--fg)">GLM-5.2-IQ2_XXS</text><rect x="188" y="160" width="4" height="18" fill="var(--muted)"/><text x="198" y="174" fill="var(--muted)">0.3B</text>
+<text x="180" y="198" text-anchor="end" fill="var(--fg)">All others</text><rect x="188" y="186" width="5" height="18" fill="var(--border)"/><text x="199" y="200" fill="var(--muted)">0.3B</text>
+</g>
+<text x="20" y="230" font-size="10" fill="var(--muted)">GLM-5.3-Flash's 33.1B cache-read tokens reflect the 1M context window: the same context was re-sent every turn but served from cache. The INT8 tier (3090) had zero cache support.</text>
+</svg>
+</div>
+
+<h2 id="claude"><span class="secno">4.</span>Claude Code token usage</h2>
+<table class="tbl">
+<tr><th>Model</th><th>Events</th><th>Output</th><th>Input (direct)</th><th>Cache-read</th><th>Cache-write</th></tr>
+<tr><td>claude-haiku-5-5</td><td class="num">6,712</td><td class="num">9,806,423</td><td class="num">17,748</td><td class="num">3,684,481,883</td><td class="num">24,909,343</td></tr>
+<tr><td>claude-sonnet-5-5</td><td class="num">2,010</td><td class="num">2,624,907</td><td class="num">4,732</td><td class="num">701,216,472</td><td class="num">24,372,256</td></tr>
+<tr><td>claude-opus-5-5</td><td class="num">19</td><td class="num">12,242</td><td class="num">44</td><td class="num">13,792,241</td><td class="num">2,591,044</td></tr>
+<tr><td><strong>Total</strong></td><td class="num"><strong>8,741</strong></td><td class="num"><strong>12,443,572</strong></td><td class="num"><strong>22,524</strong></td><td class="num"><strong>4,399,490,596</strong></td><td class="num"><strong>51,872,643</strong></td></tr>
+</table>
+<p>Claude Code ran on a subscription plan, so per-token costs are not metered. The 4.4B cache-read tokens show the same pattern as omp: repeated context dominates input volume. Haiku 5.5 (the smallest model) did 79% of the output work — the swarm's main thread and subagents used it for volume.</p>
+
+<h2 id="codex"><span class="secno">5.</span>Codex token usage</h2>
+<table class="tbl">
+<tr><th>Metric</th><th>Value</th></tr>
+<tr><td>Sessions</td><td class="num">49</td></tr>
+<tr><td>Model</td><td>gpt-5.6-luna/sol mix</td></tr>
+<tr><td>Output tokens (incl. reasoning)</td><td class="num">9,011,864</td></tr>
+<tr><td>Reasoning output tokens</td><td class="num">3,542,419</td></tr>
+<tr><td>Visible output tokens (excluding reasoning)</td><td class="num">5,469,445</td></tr>
+<tr><td>Input tokens (total)</td><td class="num">4,901,452,066</td></tr>
+<tr><td>Cached input tokens</td><td class="num">4,723,139,200</td></tr>
+<tr><td>Non-cached input tokens</td><td class="num">178,312,866</td></tr>
+<tr><td>Cache hit rate</td><td class="num">96%</td></tr>
+</table>
+<p>Codex had the highest cache hit rate (96%) of any harness: the sessions were long-running conversation loops with mostly repeated context. The 3.5M reasoning tokens (39% of output) mean the model spent significant compute on internal deliberation before producing visible output.</p>
+
+<h2 id="insights"><span class="secno">6.</span>What the numbers reveal</h2>
+<ul>
+<li>Input dwarfs output 74:1. Every token the model wrote required sending 74 tokens of context. This is why serving infrastructure (cache support, batching) matters more than model size.</li>
+<li>The RTX 6000 Qwen3.8-27B produced 57% of all output (95.4M of 167.4M omp tokens) but only consumed 0.65% of the cache-read tokens (328M of 50.8B) — it had the worst cache utilization because the vLLM server's cache wasn't being fully exploited for its long-context sessions.</li>
+<li>GLM-5.3-Flash consumed the most cache-read tokens (33.1B, 65% of all cache reads) because its 1M context window meant the same context was re-sent every turn and served from cache.</li>
+<li>The INT8 tier on the 3090 had zero cache support: all 420M input tokens were processed at full price every turn. This explains why it was slower per call despite running a smaller quantized model.</li>
+<li>Claude Code's Haiku 5.5 produced 79% of the output but used only 84% of the cache-read tokens — the smaller model's shorter context windows meant less repeated content to cache.</li>
+</ul>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The project processed 74.1 billion tokens across three harnesses and 19 model configurations. Output was 189 million tokens; the other 73.9 billion were context fed to the models. Cache-read tokens (59.9B, 81% of all input) were the largest cost driver, and cache support varied wildly across serving stacks — from 96% hit rate (Codex) to 0% (the INT8 tier on the RTX 3090).</div>
+
+<div class="footnav"><a href="cognition.html">← Cognition</a><a href="results.html">Results →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

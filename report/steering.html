@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steering &amp; Tools · LLM RE &amp; Reimplementation</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="steering.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Process Report · Control &amp; Evidence</div>
+  <h1>Steering mechanisms, tools, and the captured corpus</h1>
+  <div class="lede">How goals, the advisor, and automated loops kept the agents on-track. Then the RE toolchain (Ghidra, Binary Ninja, live process access) and the 25 GB of session logs that make this report auditable.</div>
+  <div class="meta">Companion to the <a href="harnesses.html">Harnesses &amp; Routing</a> page (fleet roster, model routing, orchestration patterns).</div>
+</div>
+<h2 id="tools"><span class="secno">4.</span>The RE toolchain</h2>
+<ul>
+<li><strong>Ghidra MCP + Binary Ninja MCP + ReVa</strong> — dual decompilers. The Sep 17 law made reading both pseudo-C outputs a precondition for every port. The project attempted a Ghidra→BN data migration Aug 26, but it largely failed (<span class="ev" data-tip="The Aug 26 migration session executed 28 BN mutation calls against an inventory of ~49k dump entries.">28 mutation calls executed</span>). BN's role became reading, not annotation. Multiple MCP servers ran concurrently (the Aug 26 prompt names "multiple Ghidra MCPs and BinaryNinja MCPs").</li>
+<li><strong>Live process access</strong> — <code>/proc/PID/mem</code> telemetry, memory peek/poke staging for captures, gdb attachment, SSHFS-mounted checkouts on the test RPis.</li>
+<li><strong>Controller-boundary input</strong> — all game control went through the original's own <code>ioctl(EVIOCGKEY)</code> handler via the shim; agents never wrote game state to <em>play</em> (the project reserved memory writes for test-state staging and capture choreography, always disclosed).</li>
+<li><strong>CI</strong> — Gitea Actions ran a three-platform build + ctest on every push. An A/B original-vs-impl compare job ran Oct 6–14 (<span class="ev" data-tip="121 A/B original-vs-impl compare runs between Oct 6 and Oct 14, later replaced by a recorded-playthrough job.">121 runs</span>), then was replaced by a recorded-playthrough job. The standalone <code>densha_test_harness</code> covers manual clock-aligned A/B diffs (telemetry, SSIM frames, audio).</li>
+</ul>
+
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The project used two decompilers (Ghidra and Binary Ninja), direct memory reading, and input through the game's own controller code, which made every claim checkable against the real program.</div>
+<h2 id="steering"><span class="secno">6.</span>Steering mechanisms: loops, goals, and the advisor</h2>
+<p>Three steering mechanisms held the agents on-target. The artifacts measure all three, including
+their failure modes.</p>
+
+<h3>Goals (standing objectives)</h3>
+<table class="tbl">
+<tr><th>Mechanism</th><th>Scale measured</th><th>Effect</th></tr>
+<tr><td>Codex persistent GOAL</td><td>413 identical re-issues over 40.7 h (Aug 1–3, median 5.9 min apart) — with <strong>0 commits</strong> in the reimpl repo; the work was RE annotations in the notes repo. Second loop: 41 re-issues, 77 commits that day.</td><td>self-directing work, but the first loop's output was invisible to git: measure goals by artifacts, not commits</td></tr>
+<tr><td>omp goal mode</td><td>65 distinct goals; <strong>103,841 per-turn goal re-assertions</strong>; 803 goal-continuations; 1,116 thinking-loop redirects; 27 completions</td><td>the per-turn re-assertion is the engine's boilerplate tax — with 5,757 user prompts in that session it averaged ~18 re-assertions per prompt</td></tr>
+<tr><td>Claude Stop-hook goal</td><td>183 "Goal check-in" events (Oct 16 – Nov 5) + 21 "Goal paused" events across 7 days (10 usage-limit pauses on 5 days, 11 unmet-goal pauses), with automatic recovery on reset</td><td>held a 3-week swarm on one objective; the pause/resume cycle rode out subscription limits without losing the thread</td></tr>
+</table>
+<p>As an effectiveness proxy (commit rate, Oct 6's mass-commit excluded), goal windows hold the campaign's
+best rates. There were <span class="ev" data-tip="212 commits/day during the Aug 14–17 goal-continuation spike, Oct 6's mass-commit excluded.">212 commits/day during the Aug 14–17 goal-continuation spike</span> and
+<span class="ev" data-tip="140 commits/day across the Aug 30–31 resume burst.">140/day across the Aug 30–31 resume burst</span>.
+The Claude goal window logged <span class="ev" data-tip="1,189 commits during the Claude goal window vs 699 commits in the prior 8 days.">1,189 commits vs 699 in the prior 8 days</span>.
+The quiet baseline between Aug 18–29 was <span class="ev" data-tip="10.7 commits/day between Aug 18 and Aug 29, the campaign's quiet baseline.">10.7/day</span>.
+The failure mode is concentration: <strong><span class="ev" data-tip="512 of 539 omp &quot;Resume&quot; prompts landed on Aug 30 alone, 455 of them in one afternoon at a median 1.73 s spacing.">512 of 539 omp
+"Resume" prompts landed on Aug 30 alone (455 in one afternoon at a median 1.73 s spacing)</span></strong>. The logs
+record it as an automated retry burst, the campaign's most visible token waste.</p>
+
+<h3>The advisor: did it actually help?</h3>
+<p><strong>Verdict: yes, the advisor earned its cost.</strong> It ran for one month (Aug 21 to Sep 20)
+and prevented enough wasted work to justify its presence. Here is what it did and how we know.</p>
+
+<p><strong>How it worked.</strong> The advisor was not a separate model. It was a persona prompt running on
+gpt-5.6-luna, reading the agent's planned actions and flagging problems before they happened. When
+the advisor flagged an issue as "blocker" (<span class="ev" data-tip="88.2% of the advisor's 3,309 advisories were flagged &quot;blocker&quot;.">88.2% of its 3,309 advisories</span>), the harness physically
+blocked the tool call from executing until the agent addressed the concern. This was not advisory
+in the soft sense: the harness skipped <span class="ev" data-tip="The harness skipped 3,338 tool results on the advisor's say-so.">3,338 tool results</span> because the advisor said to.</p>
+
+<p><strong>What it caught.</strong> Three documented examples from the session logs:</p>
+<ul>
+<li>When a Ghidra MCP server went offline mid-campaign, the advisor flagged eight planned scout
+dispatches as doomed. The agent dropped them and rebuilt the wave plan within two turns, saving
+roughly eight subagent sessions that would have burned tokens on unreachable servers.</li>
+<li>A subagent task-spec sent agents looking for the wrong function addresses. The advisor caught
+the mismatch before dispatch, preventing a full port cycle on the wrong code.</li>
+<li>Repeated stall-break escalations: when the agent got stuck in a loop (repeatedly trying the same
+failing approach), the advisor flagged the pattern and forced a strategy change.</li>
+</ul>
+
+<p><strong>What we can't measure.</strong> The advisor's own token cost is not metered separately in
+the logs, so we can't calculate cost-per-prevented-mistake. And we can't count the mistakes it
+silently prevented. By definition, a blocker that works leaves no trace of what would have happened
+without it. <span class="ev" data-tip="3,338 blocked tool calls, each of which would have been a wasted subagent session or a wrong code edit.">The 3,338 blocked tool calls are the lower bound</span>: each one would have been a wasted
+subagent session or a wrong code edit.</p>
+
+<p><strong>What we'd do differently.</strong> The advisor ran continuously for a month at <span class="ev" data-tip="About 107 advisories per day across the advisor's month-long run, Aug 21 to Sep 20.">~107
+advisories per day</span>. Late in that window, the advisories became routine (the same categories of
+problem appearing again). A better design would taper the advisor off once the error categories it
+catches stop appearing, or run it only on high-risk actions (function ports, merges) rather than
+every tool call.</p>
+<div class="callout"><span class="t">Conclusion on steering</span>
+Goals turned weeks of autonomous work on. The advisor caught course errors before they burned
+subagent hours, and the 3,338 blocked tool calls represent real savings. Loops kept everything alive
+across quota windows. The bill: ~104k goal re-assertions of boilerplate, one 455-retry retry storm,
+and an advisor that ran longer than it needed to. Fix all three with circuit breakers.</div>
+
+
+<h3 id="bn">The Binary Ninja bet: adoption, the NEON gap, and the upgrade</h3>
+<p>Binary Ninja entered the toolchain on <strong>Aug 24</strong>, two days before the formal migration
+request. It ended with <span class="ev" data-tip="5,833 BN tool calls vs 19,891 Ghidra-family calls, about 23% of the total."><strong>5,833 tool calls vs 19,891 Ghidra-family calls (~23%)</strong></span>. Its
+share oscillated with the work: 15% on arrival, 38% at the Sep 10 peak, 41% the week after the
+upgrade, then near-zero once the work moved to gameplay integration. What the logs show:</p>
+<ul>
+<li><strong>The migration mostly failed. Adoption came from reading.</strong> The Aug 26 "copy the data from Ghidra MCPs to BinaryNinja MCPs" session inventoried ~49k dump entries and projected ~17.7k calls. But across all 501 workpool transcripts BN received exactly <span class="ev" data-tip="Across all 501 workpool transcripts BN received 28 mutation calls: 16 renames, 6 types, 2 comments, 2 type-defines, 2 prototypes."><strong>28 mutation calls</strong></span> (16 renames, 6 types, 2 comments, 2 type-defines, 2 prototypes). The one-comment-per-call API and bridge response losses stalled it. The todo stayed permanently pending. BN earned its 23% call share as a <em>reader</em>, not a destination.</li>
+<li><strong>The NEON gap was real and cost specific functions.</strong> BN's decompiler emitted literal <code>unimplemented {vcmp.f32 s15, #0}</code> / <code>unimplemented {vmla…}</code> placeholders, documented Sep 8. NEON-heavy code (motor-power math, move-comparison loops, <code>vld1/vst1</code> guards) degraded to IL-style text. Ghidra failed differently, with mangled near-null "writes". That is precisely why the dual-decompiler law worked: the two tools failed in orthogonal directions.</li>
+<li><strong>The upgrade (Sep 29) helped adoption, not miracles.</strong> The operator said: <em>"I updated BinaryNinja to a newer version. It should have far fewer unimplemented instructions. Try using its MCP tools again."</em> BN's share spiked to 41% that week. But a canary retest of a previously-gapped function (<code>GetUV</code> @ 0x32fa98) still returned <code>fallback_used: true</code>. And no transcript shows a previously-failing NEON function fully decompiling after the upgrade [INFERENCE: by then, disassembly-first decoding of vector code had become the working method anyway].</li>
+<li><strong>The value was adversarial verification.</strong> <span class="ev" data-tip="One case: Ghidra complete and BN incomplete. One: BN reversed C++ member-function parameter order wrongly. One: BN complete where Ghidra was fragmentary. Two settled by live RPi5 probes.">Five documented cases where the decompilers disagreed and the disagreement mattered</span>. "Both decompilers agree" became the routine double-reading discipline of the byte-exact era.</li>
+<li><strong>Throughput honesty:</strong> no visible commit-rate lift from BN adoption; the biggest port weeks predate it. Its contribution was verification confidence, not volume [INFERENCE].</li>
+</ul>
+<div class="callout"><span class="t">What would make RE tools work better with agent fleets</span>
+Versioned decompiler-confidence manifests (which instructions each version lifts, per architecture extension (NEON included), so a fleet can route functions before burning a call); automatic cross-decompiler diffing as a first-class artifact instead of manual double-reading; bulk annotation sync APIs (28 mutations in a month is an API-shape failure, not an intent failure); a tool-independent annotation store so knowledge survives tool swaps; and upgrade-aware remounts with a canary function suite to verify "far fewer unimplemented instructions" empirically on day one.</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>Standing goals, an advisor system, and automated loops kept the agents working for 119 days. The cost: about 104,000 repeated goal reminders and one afternoon where the system retried a failed task 455 times.</div>
+<h2 id="corpus"><span class="secno">8.</span>The captured corpus</h2>
+<table class="tbl">
+<tr><th>Source</th><th>Volume</th><th>Coverage</th></tr>
+<tr><td>Claude Code <code>~/.claude/projects/…</code></td><td class="num">~3.2&nbsp;GB</td><td>Oct 16 – Nov 7 (1 main session + 144+ subagent transcripts)</td></tr>
+<tr><td>Codex <code>~/.codex/sessions/2026/{07,08,09,10}</code></td><td class="num">~790&nbsp;MB / 49 files</td><td>Jul 11 – Oct 16</td></tr>
+<tr><td>omp <code>~/.omp/agent/sessions/*densha*…</code></td><td class="num">~20&nbsp;GB / 500+ files</td><td>Jul 30 – Nov 7 (5 top-level sessions + workpool trees)</td></tr>
+<tr><td>git: reimplementation repo</td><td class="num">8,547 commits (snapshot; now 8,550+)</td><td>Aug 7 – Nov 7</td></tr>
+<tr><td>git: RE-notes repo (<code>dgtyp3zzzz.tar</code>)</td><td class="num">661 commits</td><td>Jul 11 – Oct 4</td></tr>
+</table>
+
+
+<div class="footnav"><a href="harnesses.html">← Harnesses &amp; Routing</a><a href="phase-play.html">Phase 1 →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

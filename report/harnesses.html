@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harnesses &amp; Models · LLM RE &amp; Reimplementation</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="harnesses.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Process Report · Tooling</div>
+  <h1>Three agent harnesses</h1>
+  <div class="lede">The project ran three agent harnesses against the same codebase. The model routing shifted as the work changed character. Frontier models explored and debugged. Small local quantized models planned, and mid-size local models plus cloud workhorses did the porting.</div>
+</div>
+
+<h2 id="roster"><span class="secno">1.</span>The roster</h2>
+<table class="tbl">
+<tr><th>Harness</th><th>Models observed</th><th>When</th><th>Working mode</th></tr>
+<tr><td><strong>Codex</strong> (OpenAI)</td><td><code>gpt-5.6-sol</code> (main sessions); <code>gpt-5.6-luna</code>, <code>gpt-6-astra</code> as omp subagents</td><td>Jul 11 – Oct 16 (49 session files, ~760&nbsp;MB)</td><td>interactive driving lessons; parallel RE waves; goal-loop autonomy against survey files; single-shot vision-oracle calls</td></tr>
+<tr><td><strong>omp / Oh-my-Pi</strong></td><td>local: GLM&#8209;5.2&#8209;GGUF:IQ2_XXS, Qwen3.8&#8209;27B (GGUF / RTX6000 / INT8&#8209;MTP), DeepSeek&#8209;V4&#8209;Flash, GLM&#8209;5.3&#8209;Flash&#8209;NVFP4, <code>muse-spark-1.3</code>; cloud subagents: gpt&#8209;5.6&#8209;luna, gpt&#8209;6&#8209;astra, claude&#8209;opus&#8209;5</td><td>Jul 30 – Nov 7 (~20&nbsp;GB)</td><td>long-lived sessions with mid-flight model swaps; role-tiered workpools (planner/slow/smol/tiny); named subagent transcripts</td></tr>
+<tr><td><strong>Claude Code</strong></td><td>main: Haiku&nbsp;5.5 → Opus&nbsp;5.5 (19 messages) → Sonnet&nbsp;5.5; swarm: Sonnet&nbsp;5.5 + Haiku&nbsp;5.5</td><td>Oct 16 – Nov 7 (186&nbsp;MB main + 287 subagents)</td><td>session-scoped Stop-hook goal; per-agent git worktrees; inter-agent messaging; remote test rigs over SSH/RDP</td></tr>
+</table>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>Three AI coding tools covered three jobs in the Densha de Go project: Codex explored and played the original game, omp built the reimplementation, and Claude Code fixed visual bugs.</div>
+<h2 id="routing"><span class="secno">2.</span>Model routing</h2>
+
+<div class="tl">
+  <div class="ev"><span class="d">Jul 30</span><span class="t">GLM&#8209;5.2 IQ2_XXS (2-bit local quant)</span><p>This era covered feasibility + plan writing. The 2-bit model was cheap, fast, and good enough to read 12 RE docs and emit a graded verdict.</p></div>
+  <div class="ev"><span class="d">Aug 7 21:43</span><span class="t">→ DeepSeek&#8209;V4&#8209;Flash (litellm)</span><p>This swap came almost four hours <em>before</em> the <code>direct</code>-branch directive (Aug 8 01:34Z). Denser porting work gets a denser model, so the swap landed in anticipation. GLM returns for "is it playable?" pushes.</p></div>
+  <div class="ev"><span class="d">Aug 18 03:13</span><span class="t">session restart on DeepSeek</span><p>The byte-exact graphics prompt was typed into the old (Jul 31) session, then ran <code>/exit</code>. The new DeepSeek session continues the task mid-sentence.</p></div>
+  <div class="ev"><span class="d">Aug 18 16:16</span><span class="t">the farm policy</span><p>"2 concurrent agents for Qwen… 2 for Deepseek… You may use as many Claude Opus subagents as you need" → relaxed to "always 4 concurrent subagents… max 8, not 32" (Sep 2/4).</p></div>
+  <div class="ev"><span class="d">Aug 26</span><span class="t">→ Qwen3.8&#8209;27B (FP16 on the RTX 6000)</span><p>The session opens on Qwen3.8-27B, briefly touches the 3090 INT8-MTP variant 8.6 s in. The grind's volume runs on the RTX 6000 Qwen FP16 server: 39.6k main-thread msgs, 28.3k workpool events, 84.8M output tokens.</p></div>
+  <div class="ev"><span class="d">Oct 16 02:40</span><span class="t">→ back to GLM&#8209;5.3&#8209;Flash&#8209;NVFP4</span><p>This switch opened the post-grind era (defect triage, webdemo, reports). The route touched <code>muse-spark-1.3-contributor</code> for one minute at 02:39. NVFP4 had been the fleet default since Oct 1.</p></div>
+</div>
+
+<p>The chart below places the same swaps on one time axis, colored by serving stack.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 960 180" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<text x="64" y="16" font-size="11" fill="var(--muted)">Model eras · Jul to Nov 2026 · colored by serving stack</text>
+<g font-size="9" fill="var(--muted)">
+<rect x="630" y="9" width="10" height="10" fill="var(--c2)"></rect><text x="645" y="18">litellm/llama.cpp</text>
+<rect x="740" y="9" width="10" height="10" fill="var(--c1)"></rect><text x="755" y="18">vLLM on RTX 6000</text>
+<rect x="858" y="9" width="10" height="10" fill="var(--c3)"></rect><text x="873" y="18">RTX 3090 tier</text>
+</g>
+<g font-size="9" fill="var(--muted)" text-anchor="middle">
+<line x1="237" y1="70" x2="237" y2="76" stroke="var(--muted)"></line>
+<text x="237" y="67">GLM-5.2 IQ2_XXS</text>
+<line x1="373" y1="70" x2="373" y2="76" stroke="var(--muted)"></line>
+<text x="373" y="67">Qwen3.8 GGUF/vision</text>
+</g>
+<rect x="211.2" y="76" width="51.6" height="32" fill="var(--c2)"><title>GLM-5.2 IQ2_XXS (litellm/llama.cpp) · Jul 31 to Aug 7</title></rect>
+<rect x="262.8" y="76" width="80.9" height="32" fill="var(--c2)"><title>DeepSeek-V4-Flash (litellm) · Aug 7 to Aug 18</title></rect>
+<text x="303" y="96" font-size="9" fill="var(--fg)" text-anchor="middle">DeepSeek-V4</text>
+<rect x="343.7" y="76" width="58.9" height="32" fill="var(--c2)"><title>Qwen3.8 GGUF/vision (llama.cpp) · Aug 18 to Aug 26</title></rect>
+<rect x="402.6" y="76" width="265" height="32" fill="var(--c1)"><title>Qwen3.8-27B FP16 on the RTX 6000 (vLLM) · Aug 26 to Oct 1</title></rect>
+<text x="535" y="96" font-size="10" fill="var(--fg)" text-anchor="middle">Qwen3.8-27B FP16 on the RTX 6000</text>
+<rect x="667.6" y="76" width="272.4" height="32" fill="var(--c1)"><title>GLM-5.3-Flash NVFP4 (vLLM) · Oct 1 to Nov 7</title></rect>
+<text x="804" y="96" font-size="10" fill="var(--fg)" text-anchor="middle">GLM-5.3-Flash NVFP4</text>
+<rect x="380.5" y="116" width="184.1" height="10" fill="var(--c3)"><title>RTX 3090 vLLM INT8-MTP workpool tier · Aug 23 to Sep 17</title></rect>
+<text x="472" y="140" font-size="9" fill="var(--muted)" text-anchor="middle">RTX 3090 INT8-MTP workpool tier</text>
+<line x1="64" y1="150" x2="940" y2="150" stroke="var(--border)"></line>
+<g stroke="var(--border)">
+<line x1="64" y1="150" x2="64" y2="155"></line>
+<line x1="218.6" y1="150" x2="218.6" y2="155"></line>
+<line x1="446.8" y1="150" x2="446.8" y2="155"></line>
+<line x1="667.6" y1="150" x2="667.6" y2="155"></line>
+<line x1="895.8" y1="150" x2="895.8" y2="155"></line>
+<line x1="940" y1="150" x2="940" y2="155"></line>
+</g>
+<g font-size="9" fill="var(--muted)" text-anchor="middle">
+<text x="64" y="170">Jul 11</text>
+<text x="218.6" y="170">Aug 1</text>
+<text x="446.8" y="170">Sep 1</text>
+<text x="667.6" y="170">Oct 1</text>
+<text x="895.8" y="170">Nov 1</text>
+<text x="940" y="170">Nov 7</text>
+</g>
+</svg>
+<div class="cap">The same swaps on one time axis, colored by serving stack (litellm/llama.cpp, then vLLM on the RTX 6000, with a short RTX 3090 INT8-MTP workpool tier). The full phases and harness lanes behind these swaps live on the timeline page.</div>
+</div>
+
+<h3>Inside one session, the subagent mix (measured)</h3>
+<p>The chart below counts assistant-message events across the <span class="ev" data-tip="The 501 named workpool transcripts of the DeepSeek session, counted by model in the chart below">501 named workpool transcripts</span> of the DeepSeek session:</p>
+<div class="svgwrap">
+<svg viewBox="0 0 760 190" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,monospace">
+<g font-size="12">
+<text x="220" y="26" text-anchor="end" fill="var(--fg)">gpt-5.6-luna</text><rect x="228" y="14" width="500" height="16" fill="var(--c1)"></rect><text x="734" y="26" text-anchor="end" fill="var(--muted)" font-size="11">56,792</text>
+<text x="220" y="52" text-anchor="end" fill="var(--fg)">Qwen3.8-27B</text><rect x="228" y="40" width="236" height="16" fill="var(--c2)"></rect><text x="470" y="52" text-anchor="end" fill="var(--muted)" font-size="11">26,811</text>
+<text x="220" y="78" text-anchor="end" fill="var(--fg)">Qwen3.8 INT8-MTP</text><rect x="228" y="66" width="28" height="16" fill="var(--c3)"></rect><text x="262" y="78" fill="var(--muted)" font-size="11">3,238</text>
+<text x="220" y="104" text-anchor="end" fill="var(--fg)">Qwen3.8 GGUF</text><rect x="228" y="92" width="8" height="16" fill="var(--c4)"></rect><text x="242" y="104" fill="var(--muted)" font-size="11">850</text>
+<text x="220" y="130" text-anchor="end" fill="var(--fg)">glm-5.3-flash</text><rect x="228" y="118" width="7" height="16" fill="var(--c5)"></rect><text x="241" y="130" fill="var(--muted)" font-size="11">731</text>
+<text x="220" y="156" text-anchor="end" fill="var(--fg)">gpt-6-astra</text><rect x="228" y="144" width="5" height="16" fill="var(--c6)"></rect><text x="239" y="156" fill="var(--muted)" font-size="11">509</text>
+<text x="220" y="182" text-anchor="end" fill="var(--fg)">claude-opus-5</text><rect x="228" y="170" width="2" height="16" fill="var(--accent)"></rect><text x="236" y="182" fill="var(--muted)" font-size="11">19</text>
+</g>
+</svg>
+<div class="cap">The bulk of subagent volume ran on cloud <code>gpt-5.6-luna</code>, while the
+session's own brain was local. The operator's instruction "For subagents prioritize other LLMs over
+Qwen" shows up directly in these numbers.</div>
+</div>
+
+<h2 id="patterns"><span class="secno">3.</span>Ways agents communicate goals to each other</h2>
+<table class="tbl">
+<tr><th>Pattern</th><th>Where</th><th>Mechanics</th></tr>
+<tr><td><strong>Standing goal</strong></td><td>Codex (Aug 1+), Claude Code (Oct 16+)</td><td>a persistent GOAL re-issued by the harness (413 re-issues in 41&nbsp;h) or a Stop hook checked on every stop (183 hourly check-ins)</td></tr>
+<tr><td><strong>Survey-file task queue</strong></td><td>both repos, throughout</td><td>dated <code>*SURVEY*.md</code> docs end with "Recommended next task"; each new letter supersedes the prior P0; agents write surveys themselves</td></tr>
+<tr><td><strong>Inter-LLM handoff</strong></td><td>omp kickoff (Aug 1)</td><td><code>BLOCKING_COMPONENTS.md</code> written for "another LLM" — 48 tasks with exact Ghidra targets; closed 48/48 by Aug 10</td></tr>
+<tr><td><strong>Workpool farm</strong></td><td>omp DeepSeek/Qwen sessions</td><td>named subagent transcripts (AssetPorter…, VerifyB1–B8), role tiers, concurrency caps set by the user, decompile-cited law contracts as deliverables</td></tr>
+<tr><td><strong>Worktree swarm</strong></td><td>Claude Code</td><td>one git worktree per agent (67 worktrees / 166 branches), merge ladders, inter-agent messages (895 records), self-policing commit gates</td></tr>
+<tr><td><strong>Vision-in-the-loop</strong></td><td>omp (Aug 9+), Codex one-shots</td><td>Qwen3.6/3.8 27B vision compares screenshots side-by-side, "repeat until no defect is detected"; single-shot "describe this screen" Codex calls as an oracle</td></tr>
+<tr><td><strong>Remote rigs</strong></td><td>all phases</td><td>RPi5 (original), a second RPi5 (impl), EC2 arm, two Windows boxes (one GPU; the agent installed its own SSH via RDP), M3 MacBook — plus Gitea CI and a dedicated A/B harness</td></tr>
+<tr><td><strong>Cross-fleet routing</strong></td><td>Oct 22</td><td>"Another LLM has fixed many of the issues. an ARM based Macbook was provided… and a Windows machine…" — the user moves findings and hardware between the Claude and omp fleets</td></tr>
+</table>
+
+<p>The chart below shows the workpool farm as the logs record it.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 960 320" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<defs>
+<marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"></path></marker>
+</defs>
+<rect x="380" y="14" width="200" height="28" rx="4" fill="var(--surface2)" stroke="var(--accent)"><title>Main agent: the omp session that holds the standing goal and issues survey batches</title></rect>
+<text x="480" y="32" font-size="11" fill="var(--fg)" text-anchor="middle">main agent (omp session)</text>
+<line x1="480" y1="42" x2="480" y2="60" stroke="var(--muted)" marker-end="url(#ar2)"></line>
+<rect x="370" y="64" width="220" height="28" rx="4" fill="var(--surface2)" stroke="var(--border)"><title>Orchestrator subagent: farms porter tasks from the written task queue</title></rect>
+<text x="480" y="82" font-size="11" fill="var(--fg)" text-anchor="middle">orchestrator subagent</text>
+<g stroke="var(--muted)">
+<line x1="480" y1="92" x2="100" y2="112" marker-end="url(#ar2)"></line>
+<line x1="480" y1="92" x2="252" y2="112" marker-end="url(#ar2)"></line>
+<line x1="480" y1="92" x2="404" y2="112" marker-end="url(#ar2)"></line>
+<line x1="480" y1="92" x2="556" y2="112" marker-end="url(#ar2)"></line>
+<line x1="480" y1="92" x2="708" y2="112" marker-end="url(#ar2)"></line>
+<line x1="480" y1="92" x2="860" y2="112" marker-end="url(#ar2)"></line>
+</g>
+<g fill="var(--surface2)" stroke="var(--border)">
+<rect x="36" y="114" width="128" height="28" rx="4"><title>AssetPorter subagent</title></rect>
+<rect x="188" y="114" width="128" height="28" rx="4"><title>AudioPorter subagent</title></rect>
+<rect x="340" y="114" width="128" height="28" rx="4"><title>HudPorter subagent</title></rect>
+<rect x="492" y="114" width="128" height="28" rx="4"><title>CarLightPorter subagent</title></rect>
+<rect x="644" y="114" width="128" height="28" rx="4"><title>ViewObjPorter subagent</title></rect>
+<rect x="830" y="114" width="60" height="28" rx="4"><title>additional porter subagents</title></rect>
+</g>
+<g font-size="10" fill="var(--fg)" text-anchor="middle">
+<text x="100" y="132">AssetPorter</text>
+<text x="252" y="132">AudioPorter</text>
+<text x="404" y="132">HudPorter</text>
+<text x="556" y="132">CarLightPorter</text>
+<text x="708" y="132">ViewObjPorter</text>
+<text x="860" y="132">...</text>
+</g>
+<g stroke="var(--muted)">
+<line x1="100" y1="142" x2="100" y2="156"></line>
+<line x1="252" y1="142" x2="252" y2="156"></line>
+<line x1="404" y1="142" x2="404" y2="156"></line>
+<line x1="556" y1="142" x2="556" y2="156"></line>
+<line x1="708" y1="142" x2="708" y2="156"></line>
+<line x1="860" y1="142" x2="860" y2="156"></line>
+<line x1="100" y1="156" x2="860" y2="156"></line>
+<line x1="330" y1="156" x2="330" y2="172" marker-end="url(#ar2)"></line>
+<line x1="630" y1="156" x2="630" y2="172" marker-end="url(#ar2)"></line>
+</g>
+<g fill="var(--surface2)" stroke="var(--border)">
+<rect x="240" y="174" width="180" height="28" rx="4"><title>Verification legs B1 to B8 re-run per batch</title></rect>
+<rect x="540" y="174" width="180" height="28" rx="4"><title>Report legs B1 to B8 re-run per batch</title></rect>
+</g>
+<g font-size="10" fill="var(--fg)" text-anchor="middle">
+<text x="330" y="192">VerifyB1-B8</text>
+<text x="630" y="192">ReportB1-B8</text>
+</g>
+<g stroke="var(--muted)">
+<line x1="330" y1="202" x2="330" y2="214"></line>
+<line x1="630" y1="202" x2="630" y2="214"></line>
+<line x1="330" y1="214" x2="630" y2="214"></line>
+<line x1="480" y1="214" x2="480" y2="228" marker-end="url(#ar2)"></line>
+</g>
+<rect x="380" y="230" width="200" height="28" rx="4" fill="var(--surface2)" stroke="var(--accent)"><title>Coverage gate: the batch passes only when all verify and report legs close</title></rect>
+<text x="480" y="248" font-size="11" fill="var(--fg)" text-anchor="middle">coverage gate</text>
+<line x1="480" y1="258" x2="480" y2="274" stroke="var(--muted)" marker-end="url(#ar2)"></line>
+<rect x="370" y="276" width="220" height="28" rx="4" fill="var(--surface2)" stroke="var(--border)"><title>Survey ledger: the written task queue that carries state between agents</title></rect>
+<text x="480" y="294" font-size="10" fill="var(--fg)" text-anchor="middle">survey ledger (written task queue)</text>
+<path d="M 370 290 L 120 290 L 120 78 L 366 78" fill="none" stroke="var(--muted)" marker-end="url(#ar2)"></path>
+<text x="110" y="184" transform="rotate(-90 110 184)" text-anchor="middle" font-size="9" fill="var(--muted)">next survey batch</text>
+</svg>
+<div class="cap">Written artifacts carry state between agents; the survey ledger feeds the next batch, so the loop runs without new prompts. Every arrow is one-directional except the loop-back that re-seeds the orchestrator.</div>
+</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The project used nine ways to organize AI agents (goal loops, work pools, git worktrees, file handoffs, image comparison, and more). They all share one idea: written files pass information between agents that can't talk to each other directly.</div>
+
+<div class="callout"><span class="t">More detail</span>
+The RE toolchain, steering mechanisms (goals, advisor, loops), the Binary Ninja analysis, and the captured corpus are on the <a href="steering.html">Steering &amp; Tools</a> page.</div>
+
+<div class="footnav"><a href="environment.html">← The Environment</a><a href="steering.html">Steering &amp; Tools →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

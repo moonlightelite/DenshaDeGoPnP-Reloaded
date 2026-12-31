@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How LLMs reverse-engineered and rebuilt Densha de Go! · Process Report</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="index.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Process Report · Jul 11 → Nov 7, 2026</div>
+  <h1>Rebuilding <span style="color:var(--accent)">電車でGO!</span> with LLM agents</h1>
+  <div class="lede">Using Claude Code, Codex, and Oh-my-Pi (with local and cloud models) to reverse-engineer Taito's <em>Densha de Go! Plug &amp; Play</em> train game from its ARM binary and reimplement it byte-exactly.</div>
+</div>
+
+<h2 id="tldr"><span class="secno">1.</span>The short version</h2>
+<p>Starting from a game dumped from ROM, the project went through five distinct modes of LLM-assisted work, each with its own harness, model mix, and discipline:</p>
+
+<ol>
+<li><strong>The LLM learns to play the game, then dissect (Codex, Claude, omp, Jul).</strong> Agents first mastered the game as a player (read-only memory telemetry + real keystrokes, "no cheating"), then six parallel sessions reverse-engineered the engine into the BLOCK_A–K note corpus.</li>
+<li><strong>Plan with a tiny local model (omp, late Jul).</strong> A 2-bit-quantized GLM&#8209;5.2 wrote the feasibility report and the clean-room plan. The agent produces an inter-LLM handoff file that lets a second agent close <span class="ev" data-tip="The handoff list held 48 RE tasks, all closed in nine days by a second LLM working in parallel">48 RE tasks</span> in parallel. The first playable tech demo and Windows build landed Aug 7–8.</li>
+<li><strong>Byte-exact decompliation with a subagent farm (omp, Aug–Oct).</strong> "Byte-exact copy" replaced clean-room rewrite. A workpool of mixed-model subagents (cloud GPT&#8209;5.6&#8209;luna + local Qwen3.8/GLM) ported the functions identified by prior survey documents and function lists from Ghidra. Five weeks passed with zero user prompts in the main thread.</li>
+<li><strong>Converge with a swarm (Claude Code, Oct–Nov).</strong> A three-week standing goal, one git worktree per agent, remote Windows/macOS test rigs, and a user filing defects live from the couch, all running in parallel with the omp fleet in the same repo.</li>
+<li><strong>Package and document (omp, Nov).</strong> The phase packaged four things: a playable complete reimplementation of the original game in C++, an Emscripten web demo (with a WebGL2 bug hunt of its own), a 17-page architecture report from brief subagents, and this process report.</li>
+</ol>
+
+<div class="statgrid">
+  <div class="stat"><div class="v">119</div><div class="k">days, Jul 11 → Nov 7</div></div>
+  <div class="stat"><div class="v">8,547+</div><div class="k">commits in the reimplementation (Nov 7 snapshot; still moving)</div></div>
+  <div class="stat"><div class="v">21</div><div class="k">pages in this report (from 3 harnesses' session logs)</div></div>
+  <div class="stat"><div class="v">361</div><div class="k">named workpool subagents in one session (501 transcripts audited)</div></div>
+  <div class="stat"><div class="v">67</div><div class="k">git worktrees spun up by the Claude swarm</div></div>
+  <div class="stat"><div class="v">12,135</div><div class="k">functions in the original binary (only 2 unnamed)</div></div>
+  <div class="stat"><div class="v">4</div><div class="k">build targets: Linux x64, Windows, RPi5 ARM, web</div></div>
+  <div class="stat"><div class="v">189M</div><div class="k">output tokens across all 3 harnesses, 19 model configs</div></div>
+  <div class="stat"><div class="v">74.1B</div><div class="k">total tokens processed (output + input + cache-read)</div></div>
+  <div class="stat"><div class="v">~$0.16</div><div class="k">all-in cost per commit (local infra + metered APIs)</div></div>
+  <div class="stat"><div class="v">81%</div><div class="k">of input tokens served from cache, not re-processed</div></div>
+  <div class="stat"><div class="v">56</div><div class="k">section takeaways with lessons across the report</div></div>
+</div>
+
+<figure>
+  <div style="display:flex; gap:10px; flex-wrap:wrap">
+    <img src="assets/img/orig_lecture.png" alt="Original game lecture screen" style="max-width:49%" width="640">
+    <img src="assets/img/cleanroom_a01.png" alt="Clean-room implementation screenshot, Aug 12" style="max-width:49%" width="640">
+  </div>
+  <figcaption>Left: the original game (Yamanote tutorial mode) captured from the live binary on the
+  RPi5. Right: the clean-room implementation on Aug 12, five days after its first commit, during
+  the vision-compare loop that checked the two side by side.</figcaption>
+</figure>
+
+<h2 id="why"><span class="secno">2.</span>Why made this decomplation feasible</h2>
+
+<ul>
+<li><strong>A living reference.</strong> The unmodified original binary ran on reachable hardware the whole time (RPi5, later Windows/macOS rigs). Every claim could be checked against the real thing: screenshots, telemetry, memory.</li>
+<li><strong>Symbols survived.</strong> The binary kept its <span class="ev" data-tip="The original binary's symbol table lists 12,135 functions, only 2 of which were ever unnamed">12,135-function symbol table</span>, so every port had an exact name and address to anchor to. Only 2 functions were ever unnamed.</li>
+<li><strong>Compounding written state.</strong> RE notes → feasibility → plan → blocking list → surveys → coverage ledger → session logs. Each agent generation inherited machine-readable context instead of rediscovering it.</li>
+<li><strong>A human doing human things.</strong> Setting rules ("no cheating", "read-only monitoring"), swapping models at phase boundaries, supplying machines, playing the builds and filing defects: judgment work the agents never had to fake.</li>
+</ul>
+
+<h2 id="pages"><span class="secno">3.</span>How to read this report</h2>
+<table class="tbl">
+<tr><th>Page</th><th>What's in it</th></tr>
+<tr><td><a href="timeline.html">Timeline</a></td><td>119 days, dated, with the commit-activity chart</td></tr>
+<tr><td><a href="harnesses.html">Harnesses &amp; Models</a></td><td>who ran what: model routing, orchestration patterns, the captured corpus</td></tr>
+<tr><td><a href="phase-play.html">Phase 1</a></td><td>The agents learn to play the real game, then dissects the engine (Jul)</td></tr>
+<tr><td><a href="phase-cleanroom.html">Phase 2</a></td><td>feasibility, the clean-room plan, the inter-LLM handoff, first playable slice (late Jul–Aug)</td></tr>
+<tr><td><a href="phase-byteexact.html">Phase 3</a></td><td>the byte-exact pivot, the workpool farm, coverage waves, the graphics campaign (Aug–Oct)</td></tr>
+<tr><td><a href="phase-swarm.html">Phase 4</a></td><td>the Claude swarm: worktrees, rigs, the user-as-tester defect log (Oct–Nov)</td></tr>
+<tr><td><a href="phase-web.html">Phase 5</a></td><td>web demo, architecture report, this report (Nov)</td></tr>
+<tr><td><a href="timemap.html">Timemap</a></td><td>15 weekly snapshots, two findings, the repair</td></tr>
+<tr><td><a href="timemap-data.html">Timemap Data</a></td><td>charts: visual fidelity, drive outcomes, metrics, growth</td></tr>
+<tr><td><a href="environment.html">The Environment</a></td><td>every rig, stack, and CI element — contribution, cost, failure modes</td></tr>
+<tr><td><a href="harnesses.html">Harnesses &amp; Steering</a></td><td>model routing, workpools, goals/loops, the advisor's usefulness</td></tr>
+<tr><td><a href="psx2.html">The PS2 Inheritance</a></td><td>the original game's rendering engine was written for PlayStation 2, and the PCSX2 source reference</td></tr>
+<tr><td><a href="jev.html">JEV &amp; the Autodrive</a></td><td>the trial-and-error record, and a System-One model design for the drive</td></tr>
+<tr><td><a href="models.html">Models &amp; Serving</a></td><td>nine model families, GPU comparison, quantization ledger</td></tr>
+<tr><td><a href="cognition.html">Cognition</a></td><td>context length, the CoT audit, paid vs local LLM</td></tr>
+<tr><td><a href="tokens.html">Token Statistics</a></td><td>full token accounting: 189M output, 74B total, per-model and per-harness breakdown</td></tr>
+<tr><td><a href="results.html">Results</a></td><td>what exists on Nov 7, with verification evidence</td></tr>
+<tr><td><a href="method.html">The Playbook</a></td><td>distilled patterns: what worked, what didn't, what to reuse</td></tr>
+<tr><td><a href="appendix.html">Appendix</a></td><td>session inventory, method of extraction, provenance, glossary</td></tr>
+<tr><td><a href="reference.html">Reference</a></td><td>claim-by-claim evidence: 258 audited statements with verdicts and sources</td></tr>
+</table>
+
+<div class="footnav"><span>01 · Overview</span><a href="timeline.html">Timeline →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

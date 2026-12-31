@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JEV &amp; the Autodrive · LLM RE &amp; Reimplementation</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="jev.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Research Note · Autodrive Architecture</div>
+  <h1>JEV and the autodrive: the right model for the wrong timescale</h1>
+  <div class="lede">The first weeks of the project burned days of trial and error teaching an LLM to drive a train one keystroke at a time. This page dissects that segment and designs how TypeSafe's Jev (a non-generative "System One" judgment model) would slot into it.</div>
+</div>
+
+<h2 id="arc"><span class="secno">1.</span>What the trial-and-error actually looked like</h2>
+<p>The autodrive investigation (Jul 11–23) went through four distinct stages, each visible in the
+journal and the git history:</p>
+
+<table class="tbl">
+<tr><th>Stage</th><th>What the agent tried</th><th>What failed</th></tr>
+<tr><td><strong>0 · LLM-paced driving</strong><br>Jul 11–14</td><td>Codex itself decides every keystroke, polling memory at 0.5&nbsp;s</td><td>Seven failed runs in the playtest journal (coast −56&nbsp;m, ATC emergency-brake cycling, brake-too-late at 584&nbsp;m → −166&nbsp;m overshoot, departure-too-slow); two direct-GPT runs abandoned because the keystroke round-trip exceeded 10&nbsp;s — by the time a decision arrived, the train had gone 13 → 66&nbsp;km/h</td></tr>
+<tr><td><strong>1 · Time-rate discovery</strong><br>Jul 16–17</td><td>Instrument the game clock</td><td>Game time does not run at 1×: ≈0.71× on one phase, ≈1.6× on another, ≈164× on unpause, frozen entirely under one condition — every schedule calculation was wrong until this was measured (six overshoots, ending in a game-over trap)</td></tr>
+<tr><td><strong>2 · State misreads</strong><br>Jul 16</td><td>Tune against a "score" address</td><td>The tuned field was a HUD display value; the real life counter lives elsewhere, with a 15-category penalty vector behind it. The misread was retracted in a written correction notice — after the autodrive had been calibrated against noise</td></tr>
+<tr><td><strong>3–4 · Shadow → prototype</strong><br>Jul 18–23</td><td>Read-only advisor (3,502 validated snapshots), then the ban lifted: a prototype autodrive with a pure-logic core, iterated map by map</td><td>The advisor's own run failed on late-arrival and stationary penalties; the prototype needed blind parameter searches (a stop-curve constant walked 1.30 → 1.00 → 0.80 with reverts) to clear each map</td></tr>
+</table>
+
+<p>The pattern across all four stages: <strong>the LLM was never bad at deciding. It was bad at
+deciding <em>on time</em> and bad at <em>keeping</em> the rules it discovered</strong>. Rule discovery
+(the penalty catalogue, the time-rate table, the braking ladder) is exactly what it did well. The
+per-tick application of those rules through a seconds-latency chat loop is what burned the calendar.</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>In Jul 2026 the first self-driving attempts failed seven times, not because the AI made bad choices but because each choice took over 10 seconds to reach the game as a keystroke.</div>
+<h2 id="shape"><span class="secno">2.</span>The decision shape of driving a train</h2>
+<p>Stripped of prose, the drive is a 0.12-second loop over one memory snapshot (~28 telemetry fields)
+and a fixed priority ladder of 24 decision points. The final hand-written ladder
+<span class="ev" data-tip="The final hand-written decision ladder lives in prototype_autodrive_logic.py, 759 lines; it is still the harness's drive today">(<code>prototype_autodrive_logic.py</code>, 759 lines</span>, still the harness's drive today):</p>
+
+<table class="tbl">
+<tr><th>#</th><th>Decision</th><th>Trigger (from state)</th><th>Action</th></tr>
+<tr><td>1</td><td>score-loss abort</td><td>life dropped or any penalty accumulator decreased</td><td>brake 3 → stop &amp; investigate</td></tr>
+<tr><td>2</td><td>game-over detect</td><td>life ≤ 0 or game-over condition bits</td><td>brake 3 → failed</td></tr>
+<tr><td>3</td><td>result scene</td><td>result-screen condition</td><td>terminal = complete</td></tr>
+<tr><td>4</td><td>transition wait</td><td>menu condition bit</td><td>wait; confirm to load next section</td></tr>
+<tr><td>5–7</td><td>inspection / boarding / departure</td><td>station-state codes</td><td>neutral + emergency, confirm latches</td></tr>
+<tr><td>8</td><td>ATC acknowledge</td><td>ATC condition bit</td><td>brake + acknowledge within the 300-frame window</td></tr>
+<tr><td>9</td><td>horn bonus</td><td>horn event pointer set</td><td>one-shot horn</td></tr>
+<tr><td>10–11</td><td>limit braking</td><td>announced/active speed limits</td><td>brake to −5&nbsp;km/h margin</td></tr>
+<tr><td>12</td><td>station entry</td><td>schedule-feasible curve candidate</td><td>greedy √(k·d) braking start (with G-sensor and active-limit circuit breakers)</td></tr>
+<tr><td>13–23</td><td>error ladder B1–B7</td><td>distance-to-stop bands</td><td>progressive brake notches, brake-only final 10&nbsp;m</td></tr>
+<tr><td>24</td><td>arrival hold</td><td>stopped within the stop window</td><td>B8 hold at −0.5…+1.2&nbsp;m</td></tr>
+</table>
+<p class="small">The design obeys three constraints: ≤1 detent per 0.72&nbsp;s, brake precedence over power, and one shared snapshot for every decision. The full machine-readable list <span class="ev" data-tip="The JSON export lists all 24 decision points with their trigger conditions copied verbatim">(24 rows, triggers verbatim)</span> lives in the
+sweep's <code>autodrive_decisions.json</code>.</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>Driving a train in Densha de Go comes down to 24 choices (when to go, which of 8 brake levels to use, when to sound the horn, how to stop at the right spot) checked 8 times per second against one 28-number status reading.</div>
+<h2 id="jev"><span class="secno">3.</span>What JEV is</h2>
+<p><a href="https://typesafe.ai/blog/introducing-system-one-models-and-jev">Jev</a> (TypeSafe,
+released Sep 15, 2026) is a <em>System One</em> model: it does not generate text. You send it a
+<code>state</code> and a set of <em>typed questions</em>. It returns typed probabilistic judgments
+(<a href="https://api.typesafe.ai/redoc">API reference</a>):</p>
+
+<table class="tbl">
+<tr><th>Type</th><th>Answer</th><th>Example</th></tr>
+<tr><td><code>choice</code></td><td>one label + probability distribution + confidence</td><td><code>{"choice": "brake_5", "probabilities": {...}, "confidence": 0.86}</code></td></tr>
+<tr><td><code>score</code></td><td>value on an ordered scale (fractional allowed)</td><td><code>{"score": 2.6}</code> on a 0–3 urgency scale</td></tr>
+<tr><td><code>noul</code></td><td>probability that a yes/no proposition is true</td><td><code>{"noul": 0.91}</code></td></tr>
+</table>
+
+<p>Three properties matter for the autodrive: no generation (nothing to hallucinate,
+the output space is the question's labels), a latency profile (small typed responses vs
+a token stream), and calibratable confidence (probabilities per label, so the caller
+can set action thresholds and escalate on low confidence instead of trusting prose).</p>
+
+<h2 id="design"><span class="secno">4.</span>The incorporation design</h2>
+<p>The architecture splits by timescale: JEV owns the <em>reflexes</em>, the LLM owns the
+<em>slow loop</em>, the human owns the rules.</p>
+
+<div class="svgwrap">
+<svg viewBox="0 0 920 300" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif" font-size="13">
+<rect x="20" y="30" width="200" height="60" rx="8" fill="var(--surface2)" stroke="var(--border)"/>
+<text x="120" y="55" text-anchor="middle" fill="var(--fg)">game process</text>
+<text x="120" y="73" text-anchor="middle" fill="var(--muted)" font-size="11">28-field snapshot @ 0.12 s</text>
+<rect x="280" y="30" width="220" height="60" rx="8" fill="var(--surface2)" stroke="var(--accent)"/>
+<text x="390" y="55" text-anchor="middle" fill="var(--accent)">JEV reflex call</text>
+<text x="390" y="73" text-anchor="middle" fill="var(--muted)" font-size="11">choice: next control act · score: urgency · noul: at risk</text>
+<rect x="560" y="30" width="180" height="60" rx="8" fill="var(--surface2)" stroke="var(--border)"/>
+<text x="650" y="55" text-anchor="middle" fill="var(--fg)">actuator</text>
+<text x="650" y="73" text-anchor="middle" fill="var(--muted)" font-size="11">keystroke (≤1 detent / 0.72 s)</text>
+<path d="M220 60 L280 60" stroke="var(--muted)" marker-end="url(#arr)"/>
+<path d="M500 60 L560 60" stroke="var(--muted)" marker-end="url(#arr)"/>
+<rect x="280" y="150" width="220" height="70" rx="8" fill="var(--surface2)" stroke="var(--border)"/>
+<text x="390" y="175" text-anchor="middle" fill="var(--fg)">LLM slow path</text>
+<text x="390" y="193" text-anchor="middle" fill="var(--muted)" font-size="11">post-run forensics · rule synthesis ·</text>
+<text x="390" y="209" text-anchor="middle" fill="var(--muted)" font-size="11">fixing wrong state readings</text>
+<rect x="560" y="150" width="180" height="70" rx="8" fill="var(--surface2)" stroke="var(--border)"/>
+<text x="650" y="175" text-anchor="middle" fill="var(--fg)">calibration store</text>
+<text x="650" y="193" text-anchor="middle" fill="var(--muted)" font-size="11">shadow snapshots + playtest</text>
+<text x="650" y="209" text-anchor="middle" fill="var(--muted)" font-size="11">journals = labeled judgments</text>
+<path d="M390 90 L390 150" stroke="var(--muted)" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+<path d="M560 185 L500 185" stroke="var(--muted)" marker-end="url(#arr)"/>
+<text x="120" y="150" fill="var(--muted)" font-size="11">escalate on low confidence</text>
+<path d="M300 90 C 200 140, 170 160, 120 175" stroke="var(--muted)" stroke-dasharray="4 3" fill="none" marker-end="url(#arr)"/>
+<text x="30" y="260" fill="var(--muted)" font-size="11">disagreement between JEV and the hand-written ladder → LLM adjudication; verdicts append to the calibration store</text>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="var(--muted)"/></marker></defs>
+</svg>
+<div class="cap">Reflex layer (0.12&nbsp;s tick), slow layer (seconds-minutes, LLM), and the calibration loop between them. The existing hand-written ladder stays as the tie-breaker baseline.</div>
+</div>
+
+<h3>The reflex call, concretely</h3>
+<pre>{
+  "model": "jev-latest",
+  "state": {                          <!-- the 28-field snapshot, verbatim -->
+    "speed": 47.2, "notch": 5, "brake": 0, "game_condition": 1,
+    "distance_to_stop": 412.6, "run_distance": 13881.0,
+    "track_limit": 65.0, "atc_limit": 0.0, "next_limit": 45.0,
+    "current_time": 52266, "scheduled_time": 52410,
+    "life": 90, "gsensor": 99.9, "station_start": 4, "scene_id": 13
+  },
+  "questions": {
+    "action": { "type": "choice",
+      "instructions": "Next control act for this tick (brake precedence)",
+      "criteria": {
+        "hold": "no input; state acceptable",
+        "notch_up": "accelerate one detent",
+        "notch_down": "reduce power one detent",
+        "brake_1": "service brake notch 1 (coast control)",
+        "brake_3": "service brake notch 3 (approach)",
+        "brake_5": "strong service brake (late)",
+        "brake_7": "near-stop brake",
+        "emergency": "emergency brake",
+        "ack_atc": "acknowledge ATC warning",
+        "horn": "sound horn (bonus event)",
+        "confirm": "advance dialog / departure confirm"
+      }},
+    "urgency": { "type": "score",
+      "instructions": "How time-critical is acting this tick?",
+      "criteria": ["routine", "soon", "urgent", "critical"] },
+    "at_risk": { "type": "noul",
+      "instructions": "Will the current state cost points if held 3 more ticks?" }
+  }
+}</pre>
+
+<p>The caller applies the same guardrails the July work learned the hard way: ≤1 detent per
+0.72&nbsp;s, brake precedence, one-shot latches (horn/confirm) enforced in the actuator, not the
+model. A confidence threshold <span class="ev" data-tip="Example escalation thresholds from the proposal: action confidence below 0.6, or an at_risk probability of 0.8 or higher with no state change">(e.g. action confidence &lt; 0.6, or <code>at_risk</code> ≥ 0.8 with no
+state change)</span> escalates to the LLM slow path (the July pause-decide-resume loop), but only for the
+ticks that deserve it, not all of them.</p>
+
+<h3>Calibration: the project already produced the dataset</h3>
+<p>The July segment unknowingly generated JEV training material: <span class="ev" data-tip="3,502 validated snapshots from the Jul 18–23 read-only shadow-advisor run">3,502 validated shadow-advisor
+snapshots</span>, the playtest journals (state → taken action → penalty outcome per tick), and the
+hand-written ladder itself as a teacher-of-record. The proposal runs in three steps:</p>
+<ol>
+<li><strong>Distill.</strong> Replay the journals through the hand ladder to produce (state, action) pairs; label each with the penalty delta that followed.</li>
+<li><strong>Deploy JEV alongside.</strong> Drive = JEV reflex; the hand ladder also evaluates every JEV action; disagreements log to the calibration store with the eventual outcome (the LLM adjudicates disagreements post-run).</li>
+<li><strong>Promote.</strong> When JEV's disagreement rate on a route class drops below the ladder's own historical penalty rate, JEV becomes primary for that class; the ladder demotes to fallback.</li>
+</ol>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The proposed JEV setup splits the work by speed: a fast answer-picking model handles the 8-times-per-second driving choices, while a slower text model handles after-run analysis and figuring out new rules.</div>
+<h2 id="limits"><span class="secno">5.</span>What JEV would not have fixed</h2>
+<ul>
+<li><strong>State misreads.</strong> The <span class="ev" data-tip="Memory address 0x6d4b18: read as the score but actually a HUD display value; the real life counter lives elsewhere, behind a 15-category penalty vector (the Jul 16 stage-2 misread)">HUD-vs-life confusion</span> would have flowed straight into JEV's inputs. A judgment model repeats bad input, it never fixes it. The LLM's state-forensics role stays essential.</li>
+<li><strong>Rule discovery.</strong> Nobody's reflexes contain "the game clock runs at <span class="ev" data-tip="Measured game-clock rates from the Jul 16–17 time-rate discovery: ≈0.71× on one phase, ≈1.6× on another, ≈164× on unpause, frozen under one condition">0.71× during phase 1</span>." That was LLM archaeology over journals and memory diffs, and it remains an LLM job.</li>
+<li><strong>Bounded vocabulary.</strong> The action set had to exist first. The braking-ladder <em>concept</em> (B1–B7 bands, brake-only final 10 m) came from LLM strategy synthesis. JEV picks within it.</li>
+<li><strong>Explanations.</strong> A choice + probabilities says nothing about why. Post-run forensics still needs the LLM reading the calibration store.</li>
+<li><strong>Version pinning.</strong> The API alias resolves to a moving model <span class="ev" data-tip="API responses report the concrete version serving at call time, e.g. jev-1.13.0">(responses report e.g. <code>jev-1.13.0</code>)</span>. A drive system that must reproduce July's behavior month later records the concrete version per run.</li>
+</ul>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>A fast answer-picking model like JEV would have gotten the same wrong information the project started with (an address that looked like the score but was actually a display field). It would have repeated the mistake, not caught it.</div>
+<h2 id="verdict"><span class="secno">6.</span>What it would have changed in July</h2>
+<table class="tbl">
+<tr><th>July cost</th><th>With the JEV split</th></tr>
+<tr><td>7 failed runs from decisions arriving 10&nbsp;s late</td><td>reflex calls inside the tick budget; latency only matters on escalation</td></tr>
+<tr><td>Blind parameter search (k walked 1.30 → 1.00 → 0.80 by trial)</td><td>score thresholds calibrated against the labeled journals instead of trial runs</td></tr>
+<tr><td>The pause-decide-resume loop as a standing workaround</td><td>only for escalated ticks; the rest run at full speed</td></tr>
+<tr><td>Rules learned by crash-landing, re-taught after every misread</td><td>rules stay LLM-authored but live in the calibration store with outcomes attached; drift becomes measurable</td></tr>
+</table>
+<p class="small">Design note: this page is a proposal. No JEV integration was built during the project.
+Jev shipped Sep 15, 2026, mid-project, and the drive had already stabilized on the hand-written ladder.
+The 24-decision ladder it would slot into is the live drive used by every measurement in this report.</p>
+
+<div class="footnav"><a href="timemap-data.html">← Timemap Data</a><a href="models.html">Models &amp; Serving →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Playbook · What worked, what didn't</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="method.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Process Report · Distilled Patterns</div>
+  <h1>The playbook: reusable patterns from 119 days of agent-driven RE</h1>
+  <div class="lede">Each pattern below is observed, not theorized: it appears in the logs with dates, and most of them carry a failure story that motivated the fix.</div>
+</div>
+
+<h2 id="worked"><span class="secno">1.</span>What worked</h2>
+
+<h3>Play the real thing before reading a byte of it</h3>
+<p>The first week produced no decompilation at all: the agent played routes like a human
+(read-only telemetry + real keystrokes), under explicit "no cheating" rules. The payoff came
+later: playtest journals encoded GameCondition tables, braking ladders, and scoring behavior as
+<em>executable</em> expectations. Those expectations anchored both the RE and the reimplementation's
+validation <span class="ev" data-tip="The clean-room plan cited prototype_autodrive_logic.py as the reference behavior for validation">(<code>prototype_autodrive_logic.py</code> became the reference behavior the clean-room plan
+cited)</span>.</p>
+
+<h3>A spec/implementation wall, held until it hurt, then dropped deliberately</h3>
+<p>The clean-room plan's two-layer rule (spec docs only on the implementation side; decompiled
+bodies forbidden) produced a well-structured first build. When rendering stalled on
+underspecified internals, the user explicitly abandoned the wall for graphics (Aug 18) and then
+project-wide (Oct 1), a method switch made <em>by decision</em>, not drift. The lesson:
+clean-room discipline is a tool for well-specified layers, not an identity.</p>
+
+<h3>Write the task queue for the next agent, not for yourself</h3>
+<p><code>BLOCKING_COMPONENTS.md</code> ("compile the list in a way that another LLM can follow")
+turned one agent's blockers into another agent's work order: 48/48 closed in nine days by a
+second LLM. The same shape recurred everywhere: dated survey letters ending in "Recommended next
+task", the coverage ledger's countdown, the webdemo's defect stack. Written state was the real
+coordination medium between agents that never shared memory.</p>
+
+<h3>Mechanical gates that can't be flattered</h3>
+<p>The coverage harness strips comments before matching, so mentioning a function in prose earns
+nothing. An <code>0xADDR</code> anchor or a real symbol in code does. The mismatch ledger fell
+<span class="ev" data-tip="The coverage mismatch ledger fell from 2,101 entries to 0 as ports landed">2,101 → 0</span>. In the swarm phase, per-frame object-parity metrics (MAE per region) played the same
+role for pixels. Gate on artifacts, not on self-reports.</p>
+
+<h3>Mixed-model orchestration with explicit budgets</h3>
+<p>Concurrency was set per model ("2 Qwen + 2 DeepSeek… as many Opus subagents as you
+need", later "always 4… max 8, not 32") and assigned roles by capability (planner/slow/smol/
+tiny). The measured result: a local 27B INT8 model ran the main thread for five weeks while
+cloud GPT&#8209;5.6&#8209;luna did <span class="ev" data-tip="Usage audit: 56,792 assistant message-events from cloud GPT-5.6-luna subagents across the workpool, Aug 21 to Sep 20">56.8k message-events of subagent volume</span>. Frontier models were saved
+models for what needed them (swarm debugging, hard root-causes). Volume ran on mid-size local
+hardware.</p>
+
+<h3>One standing goal, many workers, one integration lane</h3>
+<p>The Claude phase held a single 2,055-char goal via a Stop hook for three weeks, fanned it to
+per-subsystem audits, and gave every agent its own git worktree <span class="ev" data-tip="The swarm spun up 67 git worktrees, one per agent, with merge ladders back to master">(67 of them)</span> with merge ladders
+back to master. Agents coordinated by message <span class="ev" data-tip="895 inter-agent message records during the swarm phase, including one agent correcting all peers about a re-cut reference capture">(895 inter-agent records)</span>, including one agent
+correcting all peers about a re-cut reference capture. The failure mode it avoided: merge
+hell. When it hit a failure mode <span class="ev" data-tip="A second session landed 58 ungated commits; the swarm's own audit caught and re-gated them">(58 ungated commits from a second session)</span>, the swarm's
+own audit caught it and re-gated.</p>
+
+<h3>Humans doing human things</h3>
+<p>The most useful defect reports in the entire corpus came from the user watching a real
+screen over RDP and describing what looked wrong ("the train headlight is not showing?", "the
+HUD has a black triangle…"). Rig provisioning was likewise human-accelerated: "I setup a
+Windows 10 system with a GPU for you to test", credentials included, down to letting
+the agent install its own SSH server. Judgment, taste, and hardware stayed with the human;
+execution scaled with agents.</p>
+
+<h2 id="failed"><span class="secno">2.</span>What didn't work (and what it taught)</h2>
+<table class="tbl">
+<tr><th>Failure</th><th>Evidence</th><th>Adjustment</th></tr>
+<tr><td>State injection for control</td><td>Jul 12: "more reliable than changing [the] undocumented internal state" — the user banned it</td><td>all play through the original controller boundary (<code>EVIOCGKEY</code>); memory writes reserved for disclosed capture staging</td></tr>
+<tr><td>Clean-room rendering from partial specs</td><td>Aug 13: "Most of the textures are missing. Lots of geometry… are either completely gone or have missing sides"</td><td>byte-exact port of graphics first (Aug 18), then everything (Oct 1)</td></tr>
+<tr><td>Trusting the model mix by default</td><td>"The model used for the subagents was giving incorrect output. Deploy the sub[agents]…" (Aug)</td><td>per-model concurrency caps; role tiers; respawns with different models</td></tr>
+<tr><td>Single giant sessions without notes</td><td>context compactions (12 in one Codex loop); Claude usage-limit cut-offs (7)</td><td>everything important written to docs the next session can read; "continue, do not repeat completed work" loops</td></tr>
+<tr><td>CI depth over signal</td><td>the A/B job ran long and its replacement video came out blank (Oct 14–15)</td><td>swap to recorded-playthrough artifacts; keep deep A/B in the manual harness</td></tr>
+<tr><td>Desktop-GL assumptions on stricter platforms</td><td>WebGL2 rejects unsized <code>GL_RED</code>; <code>GL_RGB</code> readPixels combos; autoplay-suspended audio (Nov 5–6)</td><td>visible capability probes instead of silent black; platform-specific verification matrix (Windows headless, Firefox BiDi)</td></tr>
+<tr><td>Asset pruning by trace</td><td>"the trimmed bundle's own trace lied — the loader cannot open packs not on disk" (Nov 6)</td><td>restore packs; treat trace-derived manifests as advisory</td></tr>
+</table>
+
+<h2 id="meta"><span class="secno">3.</span>The meta-recipe, in one paragraph</h2>
+<p>Anchor everything to a running original; make agents earn observations through the same
+interfaces a player uses; capture knowledge in files that the next agent (or model) can execute
+against; gate progress on mechanical, artifact-based checks; let a cheap local model plan and a
+cheap mid-size model grind, with cloud muscle only where it pays; keep one integration lane and
+make every worker merge through it; and keep a human in the loop for rules, resources, and the
+defects only eyes can catch. None of this required a novel technique; it required
+<em>enforcing</em> boring discipline across 119 days and three harnesses, which is itself the
+hardest thing The agents were asked to do.</p>
+
+<p>The chart below draws the same loop once.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 960 260" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<defs><marker id="ar3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+<g><title>anchor: a fixed artifact defines truth</title><rect x="395" y="33" width="170" height="44" rx="8" fill="var(--surface2)" stroke="var(--accent)"/><text x="480" y="52" font-size="12" fill="var(--fg)" font-weight="600" text-anchor="middle">anchor</text><text x="480" y="67" font-size="9" fill="var(--muted)" text-anchor="middle">a fixed artifact defines truth</text></g>
+<g><title>observe: read the live system</title><rect x="681" y="76" width="170" height="44" rx="8" fill="var(--surface2)" stroke="var(--border)"/><text x="766" y="95" font-size="12" fill="var(--fg)" font-weight="600" text-anchor="middle">observe</text><text x="766" y="110" font-size="9" fill="var(--muted)" text-anchor="middle">read the live system</text></g>
+<g><title>capture: log transcripts and states</title><rect x="681" y="160" width="170" height="44" rx="8" fill="var(--surface2)" stroke="var(--border)"/><text x="766" y="179" font-size="12" fill="var(--fg)" font-weight="600" text-anchor="middle">capture</text><text x="766" y="194" font-size="9" fill="var(--muted)" text-anchor="middle">log transcripts and states</text></g>
+<g><title>gate: a metric that cannot be gamed</title><rect x="395" y="203" width="170" height="44" rx="8" fill="var(--surface2)" stroke="var(--border)"/><text x="480" y="222" font-size="12" fill="var(--fg)" font-weight="600" text-anchor="middle">gate</text><text x="480" y="237" font-size="9" fill="var(--muted)" text-anchor="middle">a metric that cannot be gamed</text></g>
+<g><title>escalate: a second model or a human</title><rect x="109" y="160" width="170" height="44" rx="8" fill="var(--surface2)" stroke="var(--border)"/><text x="194" y="179" font-size="12" fill="var(--fg)" font-weight="600" text-anchor="middle">escalate</text><text x="194" y="194" font-size="9" fill="var(--muted)" text-anchor="middle">a second model or a human</text></g>
+<g><title>integrate: merge and re-anchor</title><rect x="109" y="76" width="170" height="44" rx="8" fill="var(--surface2)" stroke="var(--border)"/><text x="194" y="95" font-size="12" fill="var(--fg)" font-weight="600" text-anchor="middle">integrate</text><text x="194" y="110" font-size="9" fill="var(--muted)" text-anchor="middle">merge and re-anchor</text></g>
+<path d="M 572,66 Q 648,52 674,84" fill="none" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#ar3)"/>
+<path d="M 838,122 Q 884,138 832,156" fill="none" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#ar3)"/>
+<path d="M 700,206 Q 636,224 572,212" fill="none" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#ar3)"/>
+<path d="M 390,226 Q 330,234 286,194" fill="none" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#ar3)"/>
+<path d="M 202,156 Q 172,142 208,124" fill="none" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#ar3)"/>
+<path d="M 284,86 Q 336,52 388,60" fill="none" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#ar3)"/>
+<text x="480" y="144" font-size="11" fill="var(--muted)" text-anchor="middle" font-style="italic">run it again</text>
+</svg>
+<div class="cap">The meta-recipe as a loop: anchor on a fixed artifact, observe the live system, capture what the next agent needs, gate on a metric that cannot be gamed, escalate what the gate rejects, integrate through one lane, and re-anchor. Every phase of the project ran some version of it. The report's charts are all outputs of the capture and gate steps.</div>
+</div>
+<div class="footnav"><a href="results.html">← Results</a><a href="appendix.html">Appendix →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

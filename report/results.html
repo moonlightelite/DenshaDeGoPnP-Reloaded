@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results · LLM RE &amp; Reimplementation of Densha de Go!</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="results.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Process Report · Outcomes</div>
+  <h1>What exists on Nov 7, and how each claim is verifiable</h1>
+  <div class="lede">Five deliverables survived the 119 days. Each is on disk, each checkable by running it, diffing it, or reading the logs that produced it.</div>
+</div>
+
+<h2 id="deliverables"><span class="secno">1.</span>The deliverables</h2>
+<table class="tbl">
+<tr><th>Artifact</th><th>Where</th><th>Status on Nov 7</th></tr>
+<tr><td><strong>Clean-room → byte-exact reimplementation</strong></td><td><code>/code/densha_de_go_reimplementation</code></td><td>8,547 commits at the Nov 7 04:51 snapshot (repo since advanced); full courses completing end-to-end on Yamanote + Chuo; menus, save/load, unlock chain, result screens; ~50 dated docs in <code>docs/</code></td></tr>
+<tr><td><strong>Web demo</strong></td><td><code>~/code/densha_webdemo</code></td><td>Emscripten WASM build (Nov 5–7, 20 commits); 6-stop Yamanote slice with audio; verified in Firefox/Chrome on Linux and Windows headless</td></tr>
+<tr><td><strong>Architecture report (original game)</strong></td><td><code>~/code/densha_de_go_report</code></td><td>17-page static site + 12 technical briefs; screenshots from the unmodified binary under qemu; generated Nov 7 by an omp session with parallel brief subagents</td></tr>
+<tr><td><strong>A/B test harness</strong></td><td><code>~/code/densha_test_harness</code></td><td>original vs implementation through the same autodrive; clock-aligned telemetry/SSIM/audio diffs; the source of the CI compare job</td></tr>
+<tr><td><strong>CI</strong></td><td>reimpl <code>.gitea/workflows/</code></td><td><code>ci.yml</code>: linux-x64 ctest + rpi5-armhf cross-build + windows-x64 mingw artifacts, every push; <code>playthrough.yml</code>: recorded non-tutorial playthrough artifact</td></tr>
+</table>
+
+<h2 id="capability"><span class="secno">2.</span>Reimplementation capability at the end</h2>
+<ul>
+<li><strong>Full courses, end to end.</strong> Chuo d05→d11 completed across Nov 4–7, each with multiple arrivals and the result screen returning to the menu. The d11 run logged "eleven line samples finish end to end" (Nov 7 04:51). The Nov 1–2 all-lines autoplay sweep ran with zero game defects across every real diagram <span class="ev" data-tip="Diagrams completed in the Nov 1–2 sweep: Yamanote 10, Chuo 14, Osaka 4, Tokaido 18, Conductor 3–4, about 49 total">on all five lines</span>. The fleet's own route metadata had overcounted <span class="ev" data-tip="Route metadata claimed rows as 32/28/32 across lines; the overcount was caught and documented as the phantom-count bug on Nov 1">"32/28/32 rows"</span>, the phantom-count bug, caught and documented Nov 1. The <span class="ev" data-tip="A 44-row sweep across Chuo, Osaka, and Tokaido came back clean on Nov 5">44-row</span> Chuo/Osaka/Tokaido sweep clean (Nov 5). The Conductor line drivable (Nov 6).</li>
+<li><strong>Scoring honest.</strong> The operator's Nov 2 bar was imposed, "each play should result in no score being deducted (i.e. if the autoplay plays flawlessly, the game should show 100% points)", on the autoplay and met it, with the undead flag off.</li>
+<li><strong>Platforms.</strong> Linux x64 (ctest-green in CI), Windows <code>dgf.exe</code> (MinGW cross; <code>docs/WINDOWS_BUILD.md</code>), RPi5 ARM build (CI job), the web demo, plus the original binary ported to desktop/macOS as the reference.</li>
+<li><strong>Deep subsystems ported byte-exactly.</strong> The draw-packet render pipeline with the original's uber-shaders and plane residency, OpenAL 24-voice audio stack, lecture/tutorial engine with the kanji glyph decoder, taikou (other trains), navi strip, camera rigs, replay, save format, unlock economy <span class="ev" data-tip="The unlock economy was ported from the RE's 4,047,000-credit graph">(4,047,000-credit graph from the RE)</span>.</li>
+</ul>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>By Nov 7 the reimplementation could play full train courses from start to finish on the Yamanote and Chuo lines, with correct scoring and result screens, on Linux, Windows, Raspberry Pi 5, and in a web browser.</div>
+<h2 id="evidence"><span class="secno">3.</span>Evidence trail</h2>
+<p>Every result above traces to at least one of:</p>
+<table class="tbl">
+<tr><th>Evidence</th><th>Example</th></tr>
+<tr><td>git commits</td><td><code>4a3b2424</code> "docs(research): the Chuo d11 full course completed — 6 arrivals, the result screen back to the menu" (Nov 7 04:51)</td></tr>
+<tr><td>CI runs</td><td>Gitea Actions on the LAN Gitea server: linux-x64 ctest, rpi5-armhf cross, windows artifact, recorded playthrough <code>playthrough-&lt;sha&gt;</code></td></tr>
+<tr><td>harness runs</td><td><code>densha_test_harness/runs/</code>: smoke-orig2…11, smoke-reimpl, ab-e2e — telemetry diffs + SSIM frames + audio envelopes</td></tr>
+<tr><td>screenshots</td><td><code>docs/screenshots/</code> (104 files (≈50 before/after pairs), Aug 12-era vision-compare loop), webdemo <code>verification/</code> (per-fix before/after), the architecture report's qemu captures</td></tr>
+<tr><td>session logs</td><td>the ~25&nbsp;GB transcript corpus inventoried in the <a href="appendix.html">Appendix</a></td></tr>
+</table>
+
+<h2 id="open"><span class="secno">4.</span>Known-open items at the end</h2>
+<ul>
+<li>The Claude session's standing goal ("per-frame identical") remained open work. Nobody had declared it met. The last check-in (Nov 5) had <span class="ev" data-tip="Nov 5 check-in state: three audits running and 17 gate tests green">three audits running and 17 gate tests green</span>.</li>
+<li>A desktop-GL portability bug the webdemo work exposed upstream in the renderer's own code: <code>glDeleteTextures</code> called with name-as-count and a NULL array (de-facto no-op on desktop GL), tracked separately [INFERENCE on landing].</li>
+<li>The web demo's bundle is a curated slice; full-data operation remains a desktop-build property.</li>
+<li>The coverage ledger enforced the porting spec's "no stubs" rule; residual <code>[REVISIT]</code> markers (unknown table values/strides) remain flagged in code where the original's data wasn't fully decoded.</li>
+</ul>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>At project end, two things remained unfinished: matching the original game frame-for-frame, and one desktop graphics bug (glDeleteTextures called with wrong arguments). The project documented both rather than hiding them.</div>
+<div class="footnav"><a href="cognition.html">← Cognition</a><a href="method.html">The Playbook →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

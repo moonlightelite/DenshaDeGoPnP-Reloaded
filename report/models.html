@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Models &amp; Serving · LLM RE &amp; Reimplementation</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="models.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Process Report · Model Behavior</div>
+  <h1>Models, quants, and serving the chain-of-thought logs show</h1>
+  <div class="lede">The project ran nine model families across four serving stacks and two GPUs. Every token, including the internal reasoning, landed in the logs. This page is the model-by-model audit: throughput, quantization effects, context-length effects, and what the CoT records reveal about degradation, triggers, and recovery.</div>
+</div>
+
+<h2 id="fleet"><span class="secno">1.</span>The fleet, as actually deployed</h2>
+<table class="tbl">
+<tr><th>Model</th><th>Serving</th><th>Quant</th><th>Role in the project</th><th>Volume (assistant events)</th></tr>
+<tr><td>gpt-5.6-sol</td><td>Codex (cloud)</td><td>closed</td><td>Phase-1 RE + play + goal loops</td><td class="num">~120 user turns / 49 session files</td></tr>
+<tr><td>gpt-5.6-luna</td><td>omp workpool (cloud)</td><td>closed</td><td>heavy subagent + the advisor channel</td><td class="num">56,792</td></tr>
+<tr><td>gpt-6-astra</td><td>omp workpool (cloud)</td><td>closed</td><td>specialist subagent tier</td><td class="num">509</td></tr>
+<tr><td>claude-opus-5-5</td><td>Claude Code (subscription)</td><td>closed</td><td>19-message window, Oct 16</td><td class="num">19</td></tr>
+<tr><td>claude-sonnet-5-5 / haiku-5-5</td><td>Claude Code (subscription)</td><td>closed</td><td>swarm main + 287 subagents</td><td class="num">2,010 / 9,687 (transcript events)</td></tr>
+<tr><td>GLM-5.2-GGUF</td><td>llama.cpp via litellm</td><td><strong>IQ2_XXS (2-bit)</strong></td><td>feasibility, clean-room plan, playable slice</td><td class="num">3,908 prompts' session</td></tr>
+<tr><td>DeepSeek-V4-Flash-0731</td><td>litellm (remote)</td><td>hosted</td><td>byte-exact graphics port; 501-transcript workpool brain</td><td class="num">989-prompt session + workpool</td></tr>
+<tr><td>Qwen3.8-27B</td><td>llama.cpp GGUF → vLLM RTX 6000 (BF16)</td><td>Q8_K_XL → unquant → BF16</td><td>vision model; grind era brain</td><td class="num">26,811 + 857 [INFERENCE: serving census]</td></tr>
+<tr><td>Qwen3.8-27B-INT8-W8A16-MTP</td><td>vLLM RTX 3090</td><td>INT8</td><td>workpool subagent tier during the grind</td><td class="num">3,238 + 3,257 [INFERENCE: census]</td></tr>
+<tr><td>GLM-5.3-Flash</td><td>vLLM RTX 6000 / Zhipu API</td><td><strong>NVFP4</strong> / hosted</td><td>post-grind era: triage, webdemo, reports, this report's session</td><td class="num">731 (z-ai) + local eras</td></tr>
+</table>
+
+<h2 id="gpus"><span class="secno">2.</span>RTX 6000 Blackwell vs RTX 3090</h2>
+<p>On paper, per NVIDIA datasheets, the RTX PRO 6000 Blackwell is far ahead of the RTX 3090:
+<span class="ev" data-tip="RTX PRO 6000 Blackwell: 96 GB GDDR7 ECC at 1,792 GB/s and 125 FP32 TFLOPS. RTX 3090: 24 GB GDDR6X at 936 GB/s and 35.6 TFLOPS.">about 1.9× the memory bandwidth, 4× the VRAM, and ~3.5× the FP32</span>.
+What did the project's own logs measure?</p>
+
+<table class="tbl">
+<tr><th>Measure (same model family: Qwen3.8-27B)</th><th>RTX 6000 (vLLM, BF16)</th><th>RTX 3090 (vLLM, INT8-MTP)</th><th>Ratio</th></tr>
+<tr><td>Decode throughput (tok/s, agent.db model_perf)</td><td class="num">90.4</td><td class="num">18.5</td><td class="num"><strong>4.9×</strong></td></tr>
+<tr><td>Average time-to-first-token</td><td class="num">9.3 s</td><td class="num">39.4 s</td><td class="num">4.2×</td></tr>
+<tr><td>TTFT under subagent storms (average)</td><td class="num">26.5 s</td><td class="num">394 s</td><td class="num">14.9×</td></tr>
+<tr><td>Calls waiting &gt;60 s for first token</td><td class="num">4.5%</td><td class="num">26.4%</td><td class="num">5.9×</td></tr>
+<tr><td>Worst observed TTFT</td><td class="num">41 min</td><td class="num">97 min</td><td class="num">2.4×</td></tr>
+</table>
+
+<p>The honest caveat: <strong>the gateways never served the same quantization</strong>. The 6000 ran
+BF16 server weights while the 3090 ran INT8, so 4.9× is a <em>stack</em> ratio (GPU + quant + server),
+not a pure GPU number. The spec ratio, about 1.9× the bandwidth, bounds the pure-hardware effect.
+The rest is quantization and serving.
+Quality: the project produced no calibrated quality regression between the two servings.
+The DeepSeek/Qwen-FP16 eras carried <span class="ev" data-tip="The DeepSeek and Qwen-FP16 serving eras ported the 2,101-function ledger with zero mismatches.">the 2,101-function ledger with zero mismatches</span>.
+But the storm-time collapse (<span class="ev" data-tip="26.4% of RTX 3090 calls waited over 60 seconds for a first token, per agent.db model_perf.">26% of calls waiting over a minute</span>) meant the 3090 era effectively ran with fewer usable
+concurrent agents. The user compensated by capping concurrency at 8.</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The same 27B model ran 4.9 times faster (<span class="ev" data-tip="90.4 tok/s on the RTX 6000 (vLLM, BF16) vs 18.5 tok/s on the RTX 3090 (vLLM, INT8-MTP), per agent.db model_perf.">90.4 vs 18.5 tokens per second</span>) on the RTX 6000 Blackwell than on the RTX 3090. But the two gateways used different compression formats, so the gap mixes GPU speed with compression effects.</div>
+<h2 id="quant"><span class="secno">3.</span>The quantization ledger</h2>
+<table class="tbl">
+<tr><th>Quant</th><th>Model / when</th><th>Measured cost</th><th>Quality notes</th></tr>
+<tr><td>IQ2_XXS (2-bit)</td><td>GLM-5.2 GGUF, Jul 31 – Aug 9</td><td><strong>0.72 tok/s</strong>; 68.8% of calls &gt;60 s TTFT (avg 36.5 min)</td><td>produced the feasibility verdict + clean-room plan anyway — planning tasks tolerate extreme quant; but the era is also when the vision model had to be swapped in for anything visual</td></tr>
+<tr><td>Q8_K_XL</td><td>Qwen3.8-27B GGUF, Aug 17–20</td><td>30.0 tok/s best-GGUF</td><td>the vision workhorse era (Qwen 3.6/3.8 with image support)</td></tr>
+<tr><td>unquant GGUF</td><td>Qwen3.8-27B, Aug 18–21</td><td>5.95 tok/s</td><td>the Aug 18 incident: "The model used for the subagents was giving incorrect output. Deploy the subagents again" — the only logged quality failure tied to a serving change [INFERENCE on causality]</td></tr>
+<tr><td>INT8-W8A16-MTP</td><td>Qwen3.8-27B on RTX 3090, Aug 23 – Sep 17</td><td>18.5 tok/s; storm TTFT 394 s</td><td>served a secondary workpool tier (~3.4k events) — the grind's main thread ran on the RTX 6000 Qwen FP16 server; the 2101→0 ledger was carried by the DeepSeek/Qwen-FP16 eras</td></tr>
+<tr><td>NVFP4</td><td>GLM-5.3-Flash on RTX 6000, Oct 1 – present</td><td>66.2 tok/s effective; 1.9% slow calls</td><td>fastest and most reliable serving observed; its one failure is the Nov 4 outage (23,364 empty responses auto-retried for 7.7 h) — an availability event, not a quantization quality event</td></tr>
+</table>
+<p class="small">Pattern: <strong>quantization traded latency first, quality second</strong>. The 2-bit
+era didn't produce wrong plans. It produced slow ones, and it pushed visual judgment to a separate
+vision model. The one "incorrect output" incident aligns with the unquantized-GGUF experiment, not
+with the aggressive quant. NVFP4 on Blackwell ended the trade-off entirely.</p>
+
+<p>Decode throughput across the six serving configs, sorted ascending.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 920 240" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<title>Decode throughput (tok/s) across six serving configs, linear scale</title>
+<line x1="346" y1="38" x2="346" y2="218" stroke="var(--border)"/>
+<line x1="482" y1="38" x2="482" y2="218" stroke="var(--border)"/>
+<line x1="618" y1="38" x2="618" y2="218" stroke="var(--border)"/>
+<line x1="754" y1="38" x2="754" y2="218" stroke="var(--border)"/>
+<line x1="890" y1="38" x2="890" y2="218" stroke="var(--border)"/>
+<line x1="210" y1="38" x2="210" y2="218" stroke="var(--border)"/>
+<text x="210" y="232" font-size="10" fill="var(--muted)" text-anchor="middle">0</text>
+<text x="346" y="232" font-size="10" fill="var(--muted)" text-anchor="middle">20</text>
+<text x="482" y="232" font-size="10" fill="var(--muted)" text-anchor="middle">40</text>
+<text x="618" y="232" font-size="10" fill="var(--muted)" text-anchor="middle">60</text>
+<text x="754" y="232" font-size="10" fill="var(--muted)" text-anchor="middle">80</text>
+<text x="890" y="232" font-size="10" fill="var(--muted)" text-anchor="middle">100</text>
+<text x="890" y="30" font-size="10" fill="var(--muted)" text-anchor="end">tok/s</text>
+<rect x="210" y="45" width="4.9" height="20" fill="var(--c2)"><title>GLM-5.2 IQ2_XXS: 0.72 tok/s</title></rect>
+<text x="200" y="58.5" font-size="11" fill="var(--fg)" text-anchor="end">GLM-5.2 IQ2_XXS</text>
+<text x="221" y="58.5" font-size="10" fill="var(--muted)">0.72</text>
+<rect x="210" y="75" width="40.46" height="20" fill="var(--c2)"><title>Qwen GGUF unquantized: 5.95 tok/s</title></rect>
+<text x="200" y="88.5" font-size="11" fill="var(--fg)" text-anchor="end">Qwen GGUF unquantized</text>
+<text x="256.5" y="88.5" font-size="10" fill="var(--muted)">5.95</text>
+<rect x="210" y="105" width="125.8" height="20" fill="var(--c3)"><title>Qwen3.8 INT8-MTP (RTX 3090): 18.5 tok/s</title></rect>
+<text x="200" y="118.5" font-size="11" fill="var(--fg)" text-anchor="end">Qwen3.8 INT8-MTP (RTX 3090)</text>
+<text x="341.8" y="118.5" font-size="10" fill="var(--muted)">18.5</text>
+<rect x="210" y="135" width="204" height="20" fill="var(--c2)"><title>Qwen GGUF Q8: 30.0 tok/s</title></rect>
+<text x="200" y="148.5" font-size="11" fill="var(--fg)" text-anchor="end">Qwen GGUF Q8</text>
+<text x="420" y="148.5" font-size="10" fill="var(--muted)">30.0</text>
+<rect x="210" y="165" width="450.16" height="20" fill="var(--c1)"><title>GLM-5.3 NVFP4 (RTX 6000): 66.2 tok/s</title></rect>
+<text x="200" y="178.5" font-size="11" fill="var(--fg)" text-anchor="end">GLM-5.3 NVFP4 (RTX 6000)</text>
+<text x="666.2" y="178.5" font-size="10" fill="var(--muted)">66.2</text>
+<rect x="210" y="195" width="614.72" height="20" fill="var(--c1)"><title>Qwen3.8 FP16 (RTX 6000): 90.4 tok/s</title></rect>
+<text x="200" y="208.5" font-size="11" fill="var(--fg)" text-anchor="end">Qwen3.8 FP16 (RTX 6000)</text>
+<text x="830.7" y="208.5" font-size="10" fill="var(--muted)">90.4</text>
+</svg>
+<div class="cap">A 125x spread from worst to best. Quantization and serving stack both count, and the top two configs both ran on the RTX 6000.</div>
+</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The project tested AI models compressed from full precision down to 2-bit and 4-bit formats. Heavy compression made responses slower first and slightly worse second: the 2-bit model gave correct plans slowly, not wrong plans quickly.</div>
+<h2 id="stacks"><span class="secno">4.</span>llama.cpp vs vLLM vs litellm</h2>
+<p>llama.cpp (GGUF) served the first half. vLLM served everything from Aug 23. Best-GGUF throughput
+(<span class="ev" data-tip="Qwen3.8-27B GGUF at Q8_K_XL, the best llama.cpp serving, reached 30.0 tok/s (agent.db model_perf).">30.0 tok/s</span>) against vLLM's
+(<span class="ev" data-tip="Qwen3.8-27B FP16 on the RTX 6000 reached 90.4 tok/s under vLLM.">90.4</span>) is a ~3× gap.
+<span class="ev" data-tip="GGUF-era TTFTs ranged from 200 to 2,193 seconds; vLLM averaged about 9 seconds.">TTFTs ran 200–2,193 s on GGUF against 9 s on vLLM</span>.
+litellm sat in front of the GGUF era, and its queueing is the project's clearest infrastructure lesson.
+<strong>TTFT consumed <span class="ev" data-tip="Time to first token consumed 57–96% of total GGUF-era call time.">57–96% of GGUF call time</span></strong>, and
+<span class="ev" data-tip="41.2% of subagent calls waited over 60 seconds for a first token under litellm.">41.2% of subagent calls waited &gt;60 s</span>.
+The user's own switches are visible in the logs:
+<span class="ev" data-tip="Aug 18: three model swaps at 19.5 s, 58.6 s, and 14.8 s gaps. Aug 21: four swaps within 47 minutes.">three model swaps in 19.5/58.6/14.8 s gaps on Aug 18, four in 47 min on Aug 21</span>,
+then the permanent move to vLLM gateways. "litellm blocked concurrent prompts" is
+exactly what the TTFT distribution shows: a single-slot queue in front of a workpool built for
+concurrency.</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>vLLM served the same 27B model at about 90 tokens per second, while llama.cpp managed 30 at best. The real slowdown was litellm's queue: 41% of subagent calls waited over 60 seconds before the model even started responding.</div>
+
+<div class="callout"><span class="t">More analysis</span>
+Context-length effects, the 501-transcript CoT audit, and the paid-vs-local accounting are on the <a href="cognition.html">Cognition</a> page.</div>
+
+<div class="footnav"><a href="jev.html">← JEV &amp; the Autodrive</a><a href="cognition.html">Cognition →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

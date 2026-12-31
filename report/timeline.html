@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timeline · LLM RE &amp; Reimplementation of Densha de Go!</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="timeline.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Process Report · Chronology</div>
+  <h1>Timeline: 119 days from a nothing to four working builds</h1>
+  <div class="lede">The extraction pulled every date below from the harness session logs (Claude Code, Codex, omp) and the git histories of the two project repos. Log timestamps are UTC; displayed dates are local (UTC&#8722;8).</div>
+  Session inventory in the <a href="appendix.html">Appendix</a>.</div>
+</div>
+
+<h2 id="shape"><span class="secno">1.</span>Phases of the project</h2>
+<p>The work falls into five phases with distinct harnesses, models, and working modes.
+Boundaries are visible in the logs: model switches inside omp sessions, new-session
+openings, and the day the commit graph changes character.</p>
+
+<div class="cards">
+  <div class="card"><h3>0 · The port (pre-capture)</h3><div class="dates">before Jul 11, 2026</div>
+  <p>The original ARM binary <code>dgf</code> was already running off its Allwinner R16
+  stick: qemu-user + Mesa + LD_PRELOAD shims on desktop, and natively on a Raspberry Pi 5
+  on the LAN. This is the "original game" every later agent compared against.</p></div>
+
+  <div class="card"><h3>1 · Learning to play &amp; engine RE</h3><div class="dates">Jul 11 – Jul 30 · Codex (GPT&#8209;5.6&#8209;sol, Qwen)</div>
+  <p>Agents first <em>played</em> the game through SSH: read-only memory telemetry plus
+  real keystrokes, no memory writes. Then six parallel sessions reverse-engineered the
+  engine into the BLOCK_A–K notes.</p></div>
+
+  <div class="card"><h3>2 · Clean-room kickoff</h3><div class="dates">Jul 30 – Aug 17 · omp: GLM&#8209;5.2&#8209;IQ2_XXS → DeepSeek&#8209;V4&#8209;Flash → Qwen3.8</div>
+  <p>A feasibility verdict, a clean-room plan with a spec/implementation wall, an
+  inter-LLM handoff list, and a playable slice. The first <span class="ev" data-tip="The reimplementation repo's first 1,100 commits landed during phase 2 (Jul 30–Aug 17), including its first Windows build">1,100 commits</span> land, including
+  a Windows build.</p></div>
+
+  <div class="card"><h3>3 · The byte-exact pivot</h3><div class="dates">Aug 18 – Oct 15 · omp: DeepSeek&#8209;V4&#8209;Flash → Qwen3.8&#8209;27B (+GPT&#8209;5.6&#8209;luna workpools)</div>
+  <p>"Byte-exact copy" replaces clean-room rewrite. The phase brings Ghidra→Binary Ninja data
+  migration, function-level port waves, and a comment-stripped coverage harness. Task selection
+  becomes survey-driven, and Gitea CI runs recorded playthroughs.</p></div>
+
+  <div class="card"><h3>4 · The Claude swarm</h3><div class="dates">Oct 16 – Nov 7 · Claude Code (Opus&#8209;5&#8209;5 + Sonnet/Haiku swarm) in parallel with omp GLM&#8209;5.3</div>
+  <p>A three-week standing goal, git worktrees per agent, user-provided Windows/macOS
+  test rigs, and the user personally play-testing every diagram and filing defects.</p></div>
+
+  <div class="card"><h3>5 · Web demo &amp; reports</h3><div class="dates">Nov 5 – Nov 7 · omp GLM&#8209;5.3&#8209;Flash&#8209;NVFP4</div>
+  <p>The phase produced an Emscripten web demo (with its own WebGL2 bug hunt), a 17-page architecture report
+  of the original game <span class="ev" data-tip="The Nov 7 extraction ran 8 Brief* subagents writing 12 brief docs and verified screenshots against the unmodified binary under qemu">from 12 brief subagents</span>, and this process report.</p></div>
+</div>
+
+<p>The three timelines overlap: phases, harnesses, and model swaps ran on their own clocks.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 960 275" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<text x="64" y="16" font-size="11" fill="var(--muted)">Three overlapping timelines · Jul 11 to Nov 7 2026 · 119 days</text>
+<g font-size="9" fill="var(--muted)">
+<rect x="630" y="9" width="10" height="10" fill="var(--c2)"></rect><text x="645" y="18">litellm/llama.cpp</text>
+<rect x="740" y="9" width="10" height="10" fill="var(--c1)"></rect><text x="755" y="18">vLLM on RTX 6000</text>
+<rect x="858" y="9" width="10" height="10" fill="var(--c3)"></rect><text x="873" y="18">RTX 3090 tier</text>
+</g>
+<text x="58" y="61" font-size="10" fill="var(--fg)" text-anchor="end">Phases</text>
+<g font-size="10" fill="var(--fg)" text-anchor="middle">
+<rect x="64" y="44" width="139.9" height="28" fill="var(--c5)"><title>P1 Learning to play and engine RE · Jul 11 to Jul 30</title></rect>
+<text x="134" y="61">P1 Learn and RE</text>
+<rect x="203.9" y="44" width="132.5" height="28" fill="var(--c2)"><title>P2 Clean-room kickoff · Jul 30 to Aug 17</title></rect>
+<text x="270" y="61">P2 Clean-room</text>
+<rect x="336.4" y="44" width="434.3" height="28" fill="var(--c3)"><title>P3 Byte-exact pivot · Aug 18 to Oct 15</title></rect>
+<text x="553" y="61">P3 Byte-exact pivot</text>
+<rect x="770.7" y="44" width="169.3" height="28" fill="var(--c4)"><title>P4 Claude swarm · Oct 16 to Nov 7</title></rect>
+<text x="855" y="61">P4 Claude swarm</text>
+</g>
+<rect x="925.3" y="78" width="14.7" height="6" fill="var(--c1)"><title>P5 Web demo and reports · Nov 5 to Nov 7 (overlaps P4)</title></rect>
+<line x1="920" y1="81" x2="925" y2="81" stroke="var(--muted)"></line>
+<text x="917" y="84" font-size="9" fill="var(--muted)" text-anchor="end">P5 Web demo &amp; reports (Nov 5 to 7)</text>
+<g font-size="10" fill="var(--fg)" text-anchor="end">
+<text x="58" y="108">Codex</text>
+<text x="58" y="124">omp</text>
+<text x="58" y="140">Claude Code</text>
+</g>
+<rect x="64" y="100" width="714.1" height="10" fill="var(--c3)"><title>Codex CLI · Jul 11 to Oct 16</title></rect>
+<rect x="203.9" y="116" width="236.1" height="10" fill="var(--accent)"><title>omp · Jul 30 to Aug 25</title></rect>
+<rect x="440" y="116" width="500" height="10" fill="var(--c1)"><title>omp · Aug 25 to Nov 7</title></rect>
+<rect x="778.1" y="132" width="147.2" height="10" fill="var(--c4)"><title>Claude Code · Oct 16 to Nov 5</title></rect>
+<g font-size="9" fill="var(--muted)" text-anchor="middle">
+<line x1="237" y1="166" x2="237" y2="176" stroke="var(--muted)"></line>
+<text x="237" y="163">GLM-5.2 IQ2_XXS</text>
+<line x1="373" y1="166" x2="373" y2="176" stroke="var(--muted)"></line>
+<text x="373" y="163">Qwen3.8 GGUF/vision</text>
+</g>
+<rect x="211.2" y="176" width="51.6" height="28" fill="var(--c2)"><title>GLM-5.2 IQ2_XXS (litellm/llama.cpp) · Jul 31 to Aug 7</title></rect>
+<rect x="262.8" y="176" width="80.9" height="28" fill="var(--c2)"><title>DeepSeek-V4-Flash (litellm) · Aug 7 to Aug 18</title></rect>
+<text x="303" y="193" font-size="9" fill="var(--fg)" text-anchor="middle">DeepSeek</text>
+<rect x="343.7" y="176" width="58.9" height="28" fill="var(--c2)"><title>Qwen3.8 GGUF/vision (llama.cpp) · Aug 18 to Aug 26</title></rect>
+<rect x="402.6" y="176" width="265" height="28" fill="var(--c1)"><title>Qwen3.8-27B FP16 on the RTX 6000 (vLLM) · Aug 26 to Oct 1</title></rect>
+<text x="535" y="193" font-size="10" fill="var(--fg)" text-anchor="middle">Qwen3.8-27B FP16 on the RTX 6000</text>
+<rect x="667.6" y="176" width="272.4" height="28" fill="var(--c1)"><title>GLM-5.3-Flash NVFP4 (vLLM) · Oct 1 to Nov 7</title></rect>
+<text x="804" y="193" font-size="10" fill="var(--fg)" text-anchor="middle">GLM-5.3-Flash NVFP4</text>
+<text x="58" y="193" font-size="10" fill="var(--fg)" text-anchor="end">Models</text>
+<rect x="380.5" y="212" width="184.1" height="10" fill="var(--c3)"><title>RTX 3090 vLLM INT8-MTP workpool tier · Aug 23 to Sep 17</title></rect>
+<text x="472" y="236" font-size="9" fill="var(--muted)" text-anchor="middle">RTX 3090 INT8-MTP workpool tier</text>
+<line x1="64" y1="244" x2="940" y2="244" stroke="var(--border)"></line>
+<g stroke="var(--border)">
+<line x1="64" y1="244" x2="64" y2="249"></line>
+<line x1="218.6" y1="244" x2="218.6" y2="249"></line>
+<line x1="446.8" y1="244" x2="446.8" y2="249"></line>
+<line x1="667.6" y1="244" x2="667.6" y2="249"></line>
+<line x1="895.8" y1="244" x2="895.8" y2="249"></line>
+<line x1="940" y1="244" x2="940" y2="249"></line>
+</g>
+<g font-size="9" fill="var(--muted)" text-anchor="middle">
+<text x="64" y="262">Jul 11</text>
+<text x="218.6" y="262">Aug 1</text>
+<text x="446.8" y="262">Sep 1</text>
+<text x="667.6" y="262">Oct 1</text>
+<text x="895.8" y="262">Nov 1</text>
+<text x="940" y="262">Nov 7</text>
+</g>
+</svg>
+<div class="cap">Phases, harnesses, and model swaps were human-decided at boundaries. The model band follows the serving stack (litellm/llama.cpp, then vLLM on the RTX 6000, with a short RTX 3090 workpool tier). The Nov 5 web-demo and reports phase (P5) overlaps the tail of the Claude swarm.</div>
+</div>
+
+<h2 id="chart"><span class="secno">2.</span>Commit activity: 8,547 commits on 86 active days</h2>
+<p>The reimplementation repository runs from its first commit (Aug 7) to the last (Nov 7).
+Color marks the phase that dominated each day. Three spikes stand out. The first are the
+function-port waves of Aug 14–15 <span class="ev" data-tip="Aug 14 and Aug 15, the first mass-port waves: 340 and 373 commits on consecutive days">(340 + 373 commits)</span>. The second is Oct 6 <span class="ev" data-tip="Oct 6: 4,201 commits, of which 4,033 are the day's session-log addenda; the graphics-parity merge day">(4,201 commits, of which 4,033 are the day's
+session-log addenda)</span>, the close of the graphics-parity campaign.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 960 200" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<rect x="30" y="16" width="930" height="154" fill="none"></rect>
+<text x="30" y="14" font-size="11" fill="var(--muted)" font-family="system-ui,sans-serif">commits/day · peak 4201 on 2026-10-06 · total 8,547 · repo densha_de_go_reimplementation</text>
+<g>
+<rect x="30.0" y="169.9" width="5.2" height="0.5" fill="var(--c2)"><title>2026-08-07: 3 commits</title></rect>
+<rect x="35.2" y="165.1" width="5.2" height="5.2" fill="var(--c2)"><title>2026-08-08: 58 commits</title></rect>
+<rect x="40.4" y="167.0" width="5.2" height="3.3" fill="var(--c2)"><title>2026-08-09: 32 commits</title></rect>
+<rect x="45.6" y="163.0" width="5.2" height="7.3" fill="var(--c2)"><title>2026-08-10: 77 commits</title></rect>
+<rect x="50.8" y="162.9" width="5.2" height="7.4" fill="var(--c2)"><title>2026-08-13: 79 commits</title></rect>
+<rect x="56.0" y="149.4" width="5.2" height="20.9" fill="var(--c2)"><title>2026-08-14: 340 commits</title></rect>
+<rect x="61.2" y="147.5" width="5.2" height="22.8" fill="var(--c2)"><title>2026-08-15: 373 commits</title></rect>
+<rect x="66.4" y="163.6" width="5.2" height="6.7" fill="var(--c2)"><title>2026-08-16: 106 commits</title></rect>
+<rect x="71.6" y="168.1" width="5.2" height="2.2" fill="var(--c2)"><title>2026-08-17: 31 commits</title></rect>
+<rect x="76.8" y="170.4" width="5.2" height="0.9" fill="var(--c3)"><title>2026-08-18: 4 commits</title></rect>
+<rect x="82.0" y="170.1" width="5.2" height="1.2" fill="var(--c3)"><title>2026-08-19: 5 commits</title></rect>
+<rect x="87.2" y="169.9" width="5.2" height="1.4" fill="var(--c3)"><title>2026-08-20: 8 commits</title></rect>
+<rect x="92.4" y="170.7" width="5.2" height="0.6" fill="var(--c3)"><title>2026-08-21: 2 commits</title></rect>
+<rect x="97.6" y="169.8" width="5.2" height="1.5" fill="var(--c3)"><title>2026-08-22: 7 commits</title></rect>
+<rect x="102.8" y="169.6" width="5.2" height="1.7" fill="var(--c3)"><title>2026-08-23: 9 commits</title></rect>
+<rect x="108.0" y="168.5" width="5.2" height="2.8" fill="var(--c3)"><title>2026-08-24: 21 commits</title></rect>
+<rect x="113.2" y="170.0" width="5.2" height="1.3" fill="var(--c3)"><title>2026-08-25: 7 commits</title></rect>
+<rect x="118.4" y="170.7" width="5.2" height="0.6" fill="var(--c3)"><title>2026-08-26: 2 commits</title></rect>
+<rect x="123.6" y="170.7" width="5.2" height="0.6" fill="var(--c3)"><title>2026-08-27: 2 commits</title></rect>
+<rect x="128.8" y="168.5" width="5.2" height="2.8" fill="var(--c3)"><title>2026-08-28: 21 commits</title></rect>
+<rect x="134.0" y="166.4" width="5.2" height="4.9" fill="var(--c3)"><title>2026-08-29: 40 commits</title></rect>
+<rect x="139.2" y="163.0" width="5.2" height="8.3" fill="var(--c3)"><title>2026-08-30: 137 commits</title></rect>
+<rect x="144.4" y="162.9" width="5.2" height="8.4" fill="var(--c3)"><title>2026-08-31: 142 commits</title></rect>
+<rect x="149.6" y="169.2" width="5.2" height="2.1" fill="var(--c3)"><title>2026-09-01: 15 commits</title></rect>
+<rect x="154.8" y="170.6" width="5.2" height="0.7" fill="var(--c3)"><title>2026-09-02: 3 commits</title></rect>
+<rect x="160.0" y="168.8" width="5.2" height="2.5" fill="var(--c3)"><title>2026-09-03: 13 commits</title></rect>
+<rect x="165.2" y="168.2" width="5.2" height="3.1" fill="var(--c3)"><title>2026-09-04: 18 commits</title></rect>
+<rect x="170.4" y="164.6" width="5.2" height="6.7" fill="var(--c3)"><title>2026-09-05: 53 commits</title></rect>
+<rect x="175.6" y="167.1" width="5.2" height="4.2" fill="var(--c3)"><title>2026-09-06: 31 commits</title></rect>
+<rect x="180.8" y="169.9" width="5.2" height="1.4" fill="var(--c3)"><title>2026-09-07: 4 commits</title></rect>
+<rect x="186.0" y="169.5" width="5.2" height="1.8" fill="var(--c3)"><title>2026-09-08: 7 commits</title></rect>
+<rect x="191.2" y="170.8" width="5.2" height="0.5" fill="var(--c3)"><title>2026-09-09: 1 commits</title></rect>
+<rect x="196.4" y="169.4" width="5.2" height="1.9" fill="var(--c3)"><title>2026-09-10: 7 commits</title></rect>
+<rect x="201.6" y="170.7" width="5.2" height="0.6" fill="var(--c3)"><title>2026-09-11: 2 commits</title></rect>
+<rect x="206.8" y="169.0" width="5.2" height="2.3" fill="var(--c3)"><title>2026-09-12: 9 commits</title></rect>
+<rect x="212.0" y="168.7" width="5.2" height="2.6" fill="var(--c3)"><title>2026-09-13: 12 commits</title></rect>
+<rect x="217.2" y="169.4" width="5.2" height="1.9" fill="var(--c3)"><title>2026-09-14: 8 commits</title></rect>
+<rect x="222.4" y="170.3" width="5.2" height="1.0" fill="var(--c3)"><title>2026-09-15: 4 commits</title></rect>
+<rect x="227.6" y="170.8" width="5.2" height="0.5" fill="var(--c3)"><title>2026-09-16: 1 commits</title></rect>
+<rect x="232.8" y="170.6" width="5.2" height="0.7" fill="var(--c3)"><title>2026-09-17: 3 commits</title></rect>
+<rect x="238.0" y="167.9" width="5.2" height="3.4" fill="var(--c3)"><title>2026-09-20: 16 commits</title></rect>
+<rect x="243.2" y="169.7" width="5.2" height="1.6" fill="var(--c3)"><title>2026-09-21: 7 commits</title></rect>
+<rect x="248.4" y="170.7" width="5.2" height="0.6" fill="var(--c3)"><title>2026-09-22: 1 commits</title></rect>
+<rect x="253.6" y="170.5" width="5.2" height="0.8" fill="var(--c3)"><title>2026-09-23: 2 commits</title></rect>
+<rect x="258.8" y="167.5" width="5.2" height="3.8" fill="var(--c3)"><title>2026-09-24: 27 commits</title></rect>
+<rect x="264.0" y="170.1" width="5.2" height="1.2" fill="var(--c3)"><title>2026-09-25: 6 commits</title></rect>
+<rect x="269.2" y="170.4" width="5.2" height="0.9" fill="var(--c3)"><title>2026-09-26: 4 commits</title></rect>
+<rect x="274.4" y="168.1" width="5.2" height="3.2" fill="var(--c3)"><title>2026-09-27: 17 commits</title></rect>
+<rect x="279.6" y="162.9" width="5.2" height="8.4" fill="var(--c3)"><title>2026-09-28: 133 commits</title></rect>
+<rect x="284.8" y="170.3" width="5.2" height="1.0" fill="var(--c3)"><title>2026-09-29: 5 commits</title></rect>
+<rect x="290.0" y="168.5" width="5.2" height="2.8" fill="var(--c3)"><title>2026-09-30: 34 commits</title></rect>
+<rect x="295.2" y="168.2" width="5.2" height="3.1" fill="var(--c3)"><title>2026-10-01: 29 commits</title></rect>
+<rect x="300.4" y="167.4" width="5.2" height="3.9" fill="var(--c3)"><title>2026-10-02: 38 commits</title></rect>
+<rect x="305.6" y="162.4" width="5.2" height="8.9" fill="var(--c3)"><title>2026-10-03: 191 commits</title></rect>
+<rect x="310.8" y="162.4" width="5.2" height="8.9" fill="var(--c3)"><title>2026-10-04: 178 commits</title></rect>
+<rect x="316.0" y="165.9" width="5.2" height="5.4" fill="var(--c3)"><title>2026-10-05: 67 commits</title></rect>
+<rect x="321.2" y="30.0" width="5.2" height="140.3" fill="var(--c3)"><title>2026-10-06: 4201 commits</title></rect>
+<rect x="326.4" y="168.8" width="5.2" height="2.5" fill="var(--c4)"><title>2026-10-08: 21 commits</title></rect>
+<rect x="331.6" y="167.5" width="5.2" height="3.8" fill="var(--c4)"><title>2026-10-09: 41 commits</title></rect>
+<rect x="336.8" y="163.6" width="5.2" height="7.7" fill="var(--c4)"><title>2026-10-10: 150 commits</title></rect>
+<rect x="342.0" y="163.6" width="5.2" height="7.7" fill="var(--c4)"><title>2026-10-11: 178 commits</title></rect>
+<rect x="347.2" y="170.7" width="5.2" height="0.6" fill="var(--c4)"><title>2026-10-12: 2 commits</title></rect>
+<rect x="352.4" y="164.2" width="5.2" height="7.1" fill="var(--c4)"><title>2026-10-13: 117 commits</title></rect>
+<rect x="357.6" y="164.2" width="5.2" height="7.1" fill="var(--c4)"><title>2026-10-14: 120 commits</title></rect>
+<rect x="362.8" y="165.8" width="5.2" height="5.5" fill="var(--c4)"><title>2026-10-15: 70 commits</title></rect>
+<rect x="368.0" y="164.1" width="5.2" height="7.2" fill="var(--c4)"><title>2026-10-16: 144 commits</title></rect>
+<rect x="373.2" y="164.2" width="5.2" height="7.1" fill="var(--c4)"><title>2026-10-17: 137 commits</title></rect>
+<rect x="378.4" y="169.1" width="5.2" height="2.2" fill="var(--c4)"><title>2026-10-18: 17 commits</title></rect>
+<rect x="383.6" y="167.6" width="5.2" height="3.7" fill="var(--c4)"><title>2026-10-19: 40 commits</title></rect>
+<rect x="388.8" y="163.4" width="5.2" height="7.9" fill="var(--c4)"><title>2026-10-20: 162 commits</title></rect>
+<rect x="394.0" y="168.6" width="5.2" height="2.7" fill="var(--c4)"><title>2026-10-21: 37 commits</title></rect>
+<rect x="399.2" y="170.5" width="5.2" height="0.8" fill="var(--c4)"><title>2026-10-22: 4 commits</title></rect>
+<rect x="404.4" y="169.4" width="5.2" height="1.9" fill="var(--c4)"><title>2026-10-23: 11 commits</title></rect>
+<rect x="409.6" y="168.7" width="5.2" height="2.6" fill="var(--c4)"><title>2026-10-24: 20 commits</title></rect>
+<rect x="414.8" y="169.1" width="5.2" height="2.2" fill="var(--c4)"><title>2026-10-25: 17 commits</title></rect>
+<rect x="420.0" y="170.4" width="5.2" height="0.9" fill="var(--c4)"><title>2026-10-26: 6 commits</title></rect>
+<rect x="425.2" y="162.4" width="5.2" height="8.9" fill="var(--c4)"><title>2026-10-27: 240 commits</title></rect>
+<rect x="430.4" y="169.8" width="5.2" height="1.5" fill="var(--c4)"><title>2026-10-28: 13 commits</title></rect>
+<rect x="435.6" y="169.5" width="5.2" height="1.8" fill="var(--c4)"><title>2026-10-29: 11 commits</title></rect>
+<rect x="440.8" y="168.1" width="5.2" height="3.2" fill="var(--c4)"><title>2026-11-01: 31 commits</title></rect>
+<rect x="446.0" y="166.5" width="5.2" height="4.8" fill="var(--c4)"><title>2026-11-02: 89 commits</title></rect>
+<rect x="451.2" y="168.5" width="5.2" height="2.8" fill="var(--c4)"><title>2026-11-03: 30 commits</title></rect>
+<rect x="456.4" y="164.2" width="5.2" height="7.1" fill="var(--c4)"><title>2026-11-04: 134 commits</title></rect>
+<rect x="461.6" y="167.8" width="5.2" height="3.5" fill="var(--c4)"><title>2026-11-05: 46 commits</title></rect>
+<rect x="466.8" y="170.4" width="5.2" height="0.9" fill="var(--c4)"><title>2026-11-06: 5 commits</title></rect>
+<rect x="472.0" y="170.8" width="5.2" height="0.5" fill="var(--c4)"><title>2026-11-07: 1 commits</title></rect>
+</g>
+<text x="30" y="190" font-size="10" fill="var(--muted)">Aug 2026</text>
+<text x="150" y="190" font-size="10" fill="var(--muted)">Sep 2026</text>
+<text x="280" y="190" font-size="10" fill="var(--muted)">Oct 2026</text>
+<text x="420" y="190" font-size="10" fill="var(--muted)">Nov 2026</text>
+</svg>
+<div class="cap">Daily commit counts, <code>densha_de_go_reimplementation</code>. Note the gapless runs (agents committed through weekends) and the Oct 6 spike (4,201 commits, the graphics-parity merge day). The final month is quieter but denser per commit: full-course verification runs instead of mass porting.</div>
+</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The reimplementation project logged 8,547 commits in 93 days (Aug 7 to Nov 7). The busiest single day <span class="ev" data-tip="Oct 6: 4,201 commits, of which 4,033 are the day's session-log addenda">(Oct 6: 4,201 commits)</span> was mostly automated log entries, not real code.</div>
+<h2 id="events"><span class="secno">3.</span>The chronology</h2>
+
+<h3>July: learning the game</h3>
+<div class="tl">
+  <div class="ev dim"><span class="d">≤ Jul 10</span> <span class="t">The original binary is dumped.</span>
+  <p>The ARM game runs on desktop Linux via qemu-user + Mesa + LD_PRELOAD shims <span class="ev" data-tip="Shim layers for desktop play: EGL/X11 translation, fake evdev controllers, and CedarX codec stubs">(EGL/X11, fake evdev controllers, CedarX stub)</span> and natively on an RPi5. First commits of <code>dgtyp3zzzz.tar</code> (Jul 11) check in the shims, the unpatched <code>dgf.orig</code>, and the porting docs.</p></div>
+
+  <div class="ev"><span class="d">Jul 11–13</span> <span class="t">Codex learns to drive.</span>
+  <p>"The agent reads the goal set by human and understand what the game does. The game is currently running on [RPI5]." The agent plays routes by reading process memory and sending real keystrokes, after the user bans memory writes: "you should be able to control the game purely from monitoring the memory values(read-only)… more reliable than changing [the memory value directly]." It discovers door choreography, the 200–500&nbsp;cm stop windows, ATC/speed limits, and bonus actions, writing it all down.</p></div>
+
+  <div class="ev"><span class="d">Jul 14</span> <span class="t">"Complete the entire game like a normal human player. No cheating."</span>
+  <p>The user sets the bar for the agent: play everything, fail visibly, retry from map start. ie. The same as what a human player does.</p></div>
+
+  <div class="ev"><span class="d">Jul 16</span> <span class="t">Six parallel sessions dissect the engine.</span>
+  <p>"Completely reverse engineer the game engine logic from game intro, menu, play initiation, train driving criteria, win conditions, score track system, and level progression… how game data is stored and retrieved."</div>
+
+  <div class="ev"><span class="d">Jul 18–23</span> <span class="t">Autodrive.</span>
+  <p>The work moves from realtime framebuffer monitoring to a prototype autodrive that reads state and makes driving decisions, under the prompt "Continue indefinitely until the game is completed." The outcome is <code>prototype_autodrive_logic.py</code>, a telemetry-only decision model that later becomes the clean-room project's behavioral yardstick.</p></div>
+
+  <div class="ev dim"><span class="d">Jul 23</span> <span class="t">Completion criteria tightened.</span>
+  <p>"Completion means successfully finishing all the diagrams (sub-routes…) and all the sub-sub-routes… in each diagram."</p></div>
+</div>
+
+<h3>Late July / August: from notes to a running game</h3>
+<div class="tl">
+  <div class="ev"><span class="d">Jul 30</span> <span class="t">Feasibility study by a 2-bit-quantized local model.</span>
+  <p>omp session on GLM&#8209;5.2&#8209;GGUF at IQ2_XXS (a ~2-bit quant): "Conduct a feasibility study to see if it is possible to do a re-implementation of the game in C++…" → <code>FEASIBILITY_REIMPLEMENTATION.md</code>: decompile-and-recompile = <em>no</em>, reimplementation from the RE spec = <em>yes, graded per subsystem</em>. A second prompt has the model annotate the Ghidra MCP with everything the RE notes established.</p></div>
+
+  <div class="ev"><span class="d">Jul 31 – Aug 7</span> <span class="t">The clean-room plan, then the phases.</span>
+  <p>Same omp session, models hot-swapped mid-flight (GLM&#8209;5.2 → DeepSeek&#8209;V4&#8209;Flash → Qwen3.8). Output: <code>CLEAN_ROOM_IMPLEMENTATION_PLAN.md</code> (spec-layer/implementation-layer wall, module map, validation strategy), a phase breakdown, and <code>BLOCKING_COMPONENTS.md</code>, whose instruction reads: "Compile the list in a way that another LLM can follow the list and reverse engineer the components."</p></div>
+
+  <div class="ev"><span class="d">Aug 3–8</span> <span class="t">Playable slice, tests first.</span>
+  <p>"Start the implementation from phase A to G… write the tests before you start implementing." Windows packaging attempts hit black screens. Aug 7–8: first commits of the reimplementation (deferred draw-packet render pipeline, function-level port, playable slice: menu flow, schedule runs, win/lose, physics, sound).</p></div>
+
+  <div class="ev"><span class="d">Aug 8</span> <span class="t">The "direct" branch: from clean-room to function-level.</span>
+  <p>"Create a new branch call direct. In the direct branch, use the Ghidra MCP to implement the game as close as you can at a function level… When in doubt, just follow what the original binary does." The clean-room purity experiment ends here, weeks before the formal pivot.</p></div>
+
+  <div class="ev"><span class="d">Aug 9–17</span> <span class="t">A vision LLM is added.</span>
+  <p>Screenshot comparison against the original via a vision model (Qwen3.6/3.8&nbsp;27B over litellm): "put the original game screenshot and the implementation screenshot side by side and ask the vision model to compare them… repeat until no defect is detected." A "small role model" handles easy subtasks in parallel. Aug 17: The user sets the RPi5 non-tutorial playthrough goal. The attempts fail and the goal pivots to menu comparison <span class="ev" data-tip="The prototype autodrive had logged its first live route completion on Aug 10">(the autodrive logged its first live route complete on Aug 10)</span>.</p></div>
+
+  <div class="ev"><span class="d">Aug 14–15</span> <span class="t">First mass-port waves.</span>
+  <p><span class="ev" data-tip="Aug 14: 340 commits, Aug 15: 373 commits, the first mass-port waves">Two heavy port days</span>. A subagent does function-by-function comparison "between the original game and the implementation. Don't make any modification to the source. Just document any discrepancies." The same subagent harvests exact game states from process memory to build migration test cases.</p></div>
+
+  <div class="ev"><span class="d">Aug 17, 20:13</span> <span class="t">The pivot prompt.</span>
+  <p>"using Ghidra MCP, byte-exact copy the entire graphical subsystem from the original game to the implementation. Only change what is necessary…" The user exited the GLM/Qwen session. A fresh session opens on DeepSeek&#8209;V4&#8209;Flash, and the byte-exact era begins.</p></div>
+</div>
+
+<h3>Late August / September: the port factory</h3>
+<div class="tl">
+  <div class="ev"><span class="d">Aug 18–25</span> <span class="t">Model orchestration, explicitly configured.</span>
+  <p>"Limit to only 2 concurrent agents for Qwen… and 2… for Deepseek v4 Flash… You may use as many Claude Opus subagents as you need." "For subagents prioritize other LLMs over Qwen." The user fed in the NEON programmer's guide PDF for the ARM-specific math. Named workpool subagents (AssetPorter, AudioAnnouncePorter, …) grind through subsystems. Behind them, GPT&#8209;5.6&#8209;luna logs <span class="ev" data-tip="Usage audit total: 56,792 assistant events logged by GPT-5.6-luna across the workpool between Aug 21 and Sep 20">~56.8k assistant events (56,792 by the usage audit)</span> Aug 21–Sep 20 across the workpool.</p></div>
+
+  <div class="ev"><span class="d">Aug 26</span> <span class="t">Ghidra → Binary Ninja migration.</span>
+  <p>"There are multiple Ghidra MCPs and BinaryNinja MCPs. the operator wanted a copy the data from Ghidra MCPs and all documentation data, when possible, to BinaryNinja MCPs." The same prompt issued four times in half an hour <span class="ev" data-tip="The migration prompt was issued four times between 03:01Z and 03:33Z as the agent fought the multi-server setup">(03:01Z, then repeats at 03:33Z)</span> as the agent fights the multi-server setup. A new long-lived omp session opens on Qwen3.8&#8209;27B <span class="ev" data-tip="The new session's first response briefly touched the RTX 3090 INT8-MTP variant 8.6 s in">(briefly touching the 3090 INT8 variant 8.6&nbsp;s in)</span>. The grind's volume runs on the RTX&nbsp;6000 Qwen FP16 server, and the session runs until November.</p></div>
+
+  <div class="ev"><span class="d">Aug 29–31</span> <span class="t">Function-port waves + coverage harness.</span>
+  <p><span class="ev" data-tip="Aug 29–31 commit total: 319 commits">319 commits in three days</span>: CRT/layer families, BGM API ports, data manifests, a comment-stripped coverage rule ("name coverage": every documented symbol must exist in the tree or be registered as skipped), test waves 1–3.</p></div>
+
+  <div class="ev"><span class="d">Sep 5–27</span> <span class="t">Survey cadence.</span>
+  <p>Dated survey docs drive task selection <span class="ev" data-tip="Survey docs cited by date: REMAINING_WORK_SURVEY_2026-08-11 through -13e, GFX_REMAINING_SURVEY_2026-08-29, FACADE_DIAGNOSIS_2026-09-16, GRAPHICS_PARITY_2026-09-17">(e.g. <code>REMAINING_WORK_SURVEY_2026-08-11</code> … <code>-13e</code>, <code>GFX_REMAINING_SURVEY_2026-08-29</code>, <code>FACADE_DIAGNOSIS_2026-09-16</code>, <code>GRAPHICS_PARITY_2026-09-17</code>)</span>. Sep 17: a Codex session takes the same byte-exact goal, with the implementation to be tested on the dedicated x86 test box against the original on the reference RPi5.</p></div>
+</div>
+
+<h3>October: parity, rigs, and two harnesses in one repo</h3>
+<div class="tl">
+  <div class="ev"><span class="d">Oct 1–2</span> <span class="t">"Byte-exact rewrite the whole thing."</span>
+  <p>"Maybe consider byte exact rewrite the whole thing, instead of clean-room implementation. Can this be done with subagents?" → "Find all the other clean-room implementation components, and replace them with byte exact ports from the original game. Use parallel subagents for this." Camera-too-high and catenary-truss collisions enter the defect queue.</p></div>
+
+  <div class="ev"><span class="d">Oct 3–6</span> <span class="t">The llvmpipe wedge and the textured cityscape.</span>
+  <p>The departure scene stalls on the software rasterizer. The fixes pile up: softpipe/llvmpipe verdicts, a DGF_INLINE bypass, an oki y-up mesh branch fix, a wall-modelId directory-index fix, plane-residency fixes. Oct 6 logs <span class="ev" data-tip="Oct 6: 4,201 commits, of which 4,033 are addendum-titled churn and 168 are substantive commits">4,201 commits (4,033 addendum-titled churn plus 168 substantive commits)</span>, culminating in "the residency-fix milestone — the cityscape renders textured."</p></div>
+
+  <div class="ev"><span class="d">Oct 5–14</span> <span class="t">CI and the A/B harness.</span>
+  <p>A dedicated test harness compiles original and reimplementation, runs the same autodrive through both, and diffs telemetry/screenshots/audio. Gitea Actions wire it up. On Oct 14 the user replaced the A/B job with a recorded-playthrough job after the video came out blank.</p></div>
+
+  <div class="ev"><span class="d">Oct 16</span> <span class="t">Claude Code is used to fix the hard-to-fix bugs.</span>
+  <p>A session-scoped Stop-hook installs the standing goal: "The implementation's menu and in game graphics are completely different and corrupted compare to the original game. Find out why and fix all the graphical and menu glitches…" Subagent swarms debug the graphics engine in git worktrees, coordinating by inter-agent messages.</p></div>
+
+  <div class="ev"><span class="d">Oct 18–21</span> <span class="t">Additional test machines are added.</span>
+  <p>a Windows SSH box, then a GPU Windows box (RDP, with the agent installing its own OpenSSH server), then an M3 MacBook (the original ARM game runs on it natively). The user reported defects live: blinking HUD, 400&nbsp;ms freezes, wrong speed/time readouts, missing AI trains, flickering rail crossings, a stuck "Shinagawa" stop name.</p></div>
+
+  <div class="ev"><span class="d">Oct 22–31</span> <span class="t">Cross-harness handoff.</span>
+  <p>The user told omp: "Another LLM has fixed many of the issues. an ARM based Macbook was provided… and a Windows machine at ssh://[Windows GPU box]." Findings and hardware were routed between the two agent fleets. The missing diagram-submenu (SubChoose) flow gets fixed on both fronts.</p></div>
+</div>
+
+<h3>November: finishing, packaging, documenting</h3>
+<div class="tl">
+  <div class="ev"><span class="d">Nov 1–3</span> <span class="t">The user becomes the test driver.</span>
+  <p>Playing on Windows, they file one defect per prompt: black-triangle HUD artifacts, overspeed deductions while under the limit, Yamanote #6 blank rails, street-lamp light quads, headlight, route-speed tracker, white flashes. Each defect report was opened with "Use a subagent for this." and the main thread dispatched it to the workpool.</p></div>
+
+  <div class="ev"><span class="d">Nov 2</span> <span class="t">Full-line sweeps go clean.</span>
+  <p>Autoplay completes every real diagram across all five lines with zero game defects:
+<ul>
+<li>Yamanote: 10 diagrams (11 rows, one tutorial)</li>
+<li>Chuo: 12 diagrams (14 playable sub-routes)</li>
+<li>Osaka: 4 diagrams</li>
+<li>Tokaido: 18 diagrams</li>
+<li>Conductor: 3–4 diagrams</li>
+</ul>
+<p>The fleet's route metadata had claimed <span class="ev" data-tip="The fleet's route metadata claimed 126 diagrams; the real set summed to about 49">126 diagrams</span>. The agents documented the overcount as the "phantom-count bug" and corrected it. The user imposed a no-point-deduction run requirement ("if the autoplay plays flawlessly, the game should show 100% points") and the autoplay met it.</p></div>
+
+  <div class="ev"><span class="d">Nov 4–7</span> <span class="t">Chuo full courses, end to end.</span>
+  <p>Chuo full courses land across Nov 3–7: "the Chuo d11 full course completed — 6 arrivals, the result screen back to the menu; eleven line samples finish end to end." The Conductor line becomes drivable (Nov 6).</p></div>
+
+  <div class="ev"><span class="d">Nov 5–7</span> <span class="t">The web demo.</span>
+  <p>"In its own folder, the operator wanted a demo a demo version that can run in a browser." An Emscripten build with a 3-way-merged GL seam and a <span class="ev" data-tip="The final web build ships a 118 MB asset bundle at web/dgf.data">118&nbsp;MB asset bundle</span> (web/dgf.data, final build). It also brought its own bug class: WebGL2 rejects unsized <code>GL_RED</code> mask uploads (invisible trains), GL_RGB readPixels breaks capture. Web demo specific features are added: autoplay-suspended audio, Firefox capability probing, a 60&nbsp;fps lock, and the education subtitle.</p></div>
+
+  <div class="ev"><span class="d">Nov 7</span> <span class="t">The architecture report, and this one.</span>
+  <p>An omp session distills the RE notes into a 17-page website on the original game's architecture <span class="ev" data-tip="The Nov 7 extraction ran 8 Brief* subagents writing 12 brief docs and verified screenshots against the unmodified binary under qemu">via 8 Brief* subagents</span>, verifying screenshots against the unmodified binary under qemu. The same day, the extraction assembled this process report from the session logs.</p></div>
+</div>
+
+<div class="footnav"><a href="index.html">← Overview</a><a href="environment.html">The Environment →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

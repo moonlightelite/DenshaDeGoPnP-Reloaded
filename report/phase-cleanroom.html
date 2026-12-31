@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 2 · Clean-Room Kickoff · LLM RE &amp; Reimplementation</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="phase-cleanroom.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Phase 2 · Jul 30 – Aug 17, 2026</div>
+  <h1>Clean-room kickoff: a 2-bit local model turns notes into a plan, then a game</h1>
+  <div class="lede">One omp session, started on GLM&#8209;5.2&#8209;GGUF quantized to 2 bits (IQ2_XXS) on a local gateway, produced the feasibility verdict, the clean-room plan, an inter-LLM handoff document, and the first playable slice. Models were hand-swapped mid-session as the work changed character.</div>
+  <div class="meta">Session: <code>2026-07-30T12-28-05…019fb2ff</code> (tar repo), <code>2026-07-31T21-52-20…019fba29</code> (reimpl repo, <span class="ev" data-tip="The reimplementation repo session logged 191 MB and 3,908 user prompts">191&nbsp;MB, 3,908 user prompts</span>, ran to Aug 18). Prompts quoted verbatim from the session logs.</div>
+</div>
+
+<h2 id="feas"><span class="secno">1.</span>Feasibility, decided in one day (Jul 30)</h2>
+<p>Two prompts drove the whole study:</p>
+<div class="prompt-ref">A feasibility study was requested: can the game be reimplemented in C++ from the reverse-engineered data and binary? <span class="prompt-orig" data-tip="&quot;Read all the docs and understand the purpose of the application. Conduct a feasibilit study to see if it is possible to do a re-implementation of the game in c++ (or other languages) base on reverse engineering the game data/binary.&quot;">show original prompt</span>
+<span class="who">user · 2026-07-30 12:29Z · GLM‑5.2 IQ2_XXS</span></div>
+<div class="prompt-ref">The agent was asked to annotate the Ghidra project with everything the RE docs had established (function names, comments, variable purposes). <span class="prompt-orig" data-tip="&quot;Go though all the documentations and update the Ghidra MCP tools with the information (eg. function names, comments, variables purposes, and so on)&quot;">show original prompt</span>
+<span class="who">user · 2026-07-30 23:38Z</span></div>
+
+<p>The agent read the entire note set (<code>GAME_ENGINE_RE</code>, the eleven <code>BLOCK_*.md</code> reports,
+<code>PORTING_SPEC</code>, <code>PORT_HANDOFF</code>, <code>CONTROLLER_INPUT</code>, and the 759-line
+<code>prototype_autodrive_logic.py</code> reference model). Then it wrote
+<code>FEASIBILITY_REIMPLEMENTATION.md</code>:</p>
+
+<table class="tbl">
+<tr><th>Question</th><th>Verdict</th><th>Basis</th></tr>
+<tr><td>Decompile <code>dgf</code> and recompile to x86-64?</td><td class="bad">No</td><td>multi-person-year scope, low confidence (<code>FEASIBILITY_DECOMPILE.md</code>)</td></tr>
+<tr><td>Run the original binary on new hardware?</td><td class="ok">Already done</td><td>qemu+Mesa shim on x86-64; native RPi5 (<code>PORT_RESULTS.md</code>)</td></tr>
+<tr><td><strong>Reimplement from the RE'd specification?</strong></td><td class="ok"><strong>Yes, graded per subsystem</strong></td><td>game logic READY · platform contract READY · asset formats MOSTLY decoded · engine internals PARTIAL</td></tr>
+</table>
+
+<p>It ranked three paths. <strong>Path&nbsp;A</strong>: full clean-room C++ clone reusing the original
+<code>Data/</code> tree (recommended); Path&nbsp;B: logic port onto an existing engine; Path&nbsp;C:
+in-process selective replacement. Path&nbsp;A became the project.</p>
+
+<p>The second prompt turned into an annotation pipeline. Five parallel <code>ExtractBlock*</code>
+subagents distilled the BLOCK reports. Several aborted on oversized outputs. The main agent
+then batch-applied the results to the live Ghidra program. <span class="ev" data-tip="About 85 function plate comments, plus prototypes and address comments, applied to the live Ghidra program">That landed about 85 function plate comments</span>, plus prototypes and address
+comments. One finding mattered for everything that followed:
+<em>only two functions in <code>dgf</code> are unnamed</em>. The binary kept its
+<span class="ev" data-tip="dgf shipped with a 12,135-symbol symbol table intact">12,135-symbol symbol table</span>,
+so every port could name its target exactly.</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>GLM-5.2 compressed to 2 bits per weight on a local GPU wrote the project's feasibility report and clean-room plan in one day. Planning tasks work fine even with heavily compressed models.</div>
+<h2 id="plan"><span class="secno">2.</span>The clean-room plan and its wall (Jul 31)</h2>
+<div class="prompt-ref">The agent was pointed at the RE report folder and asked for a clean-room implementation plan built on those notes and the Ghidra tools. <span class="prompt-orig" data-tip="&quot;In the ../dgtyp3zzzz.tar/ folder was a detail reverse engineering report of a game. Come up with a plan to do a clean room implementation of the game base on the documentation and the Ghidra MCP tools.&quot;">show original prompt</span>
+<span class="who">user · 2026-07-31 21:53Z</span></div>
+
+<p><code>CLEAN_ROOM_IMPLEMENTATION_PLAN.md</code> (667 lines, Jul 31) defined the project's
+core rule, a <strong>spec layer / implementation layer wall</strong>:</p>
+
+<table class="tbl">
+<tr><th>Role</th><th>May read</th><th>May write</th></tr>
+<tr><td>Spec layer (RE side)</td><td>Ghidra program, live binary, <code>Data/</code> assets</td><td>behavioral specs, struct layouts, constant tables, inventories → <code>BLOCK_*</code> docs + Ghidra types</td></tr>
+<tr><td>Implementation layer (clean side)</td><td>the spec docs <em>only</em> — never decompiled function bodies</td><td>new C++17 (SDL2 + GL 3.3 + OpenAL), new Aqualead loaders for the original asset tree</td></tr>
+</table>
+
+<p>The plan specified validation up front: telemetry-diff against the autodrive reference model and
+side-by-side runs against the original binary on the Pi&nbsp;5. The module map is the 11 RE blocks
+A–K. The plan's honest caveat was that engine internals were only PARTIAL (shaders, draw-packet
+opcodes, OpenAL routing). That gap is precisely where the project pivoted to byte-exact porting
+three weeks later.</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The clean-room plan's core rule (implementation code reads spec documents but never looks at decompiled functions) produced clean code fast, but the project had to drop it for graphics work where the specs had gaps.</div>
+<h2 id="blocking"><span class="secno">3.</span>An inter-LLM handoff document (Aug 1)</h2>
+<p>Then came the workflow move that defined this phase, two prompts 73 seconds apart:</p>
+<div class="prompt-ref">A list was requested of every component blocking progress. <span class="prompt-orig" data-tip="&quot;Give me a detail component list that are blocking your task&quot;">show original prompt</span>
+<span class="who">user · 2026-08-01 12:32Z</span></div>
+<div class="prompt-ref">The blocking list was to be formatted as a work order another LLM could follow independently. <span class="prompt-orig" data-tip="&quot;Compile the list in a way that another LLM can follow the list and reverse engineer the components&quot;">show original prompt</span>
+<span class="who">user · 2026-08-01 12:33Z</span></div>
+
+<p>The result, <code>BLOCKING_COMPONENTS.md</code> (<span class="ev" data-tip="BLOCKING_COMPONENTS.md runs 4,368 lines">4,368 lines</span>), is a work order written
+<em>for a different AI</em>: 48 tasks across 7 phases (Spec-Harvest → Simulation-Core →
+Asset-Loaders → Platform+Engine → Renderer → Sound+Video → Integration). Each task names exact
+Ghidra MCP targets, source doc sections, and what the clean-room needs. The builder session was told
+twice, on Aug 1 and Aug 3:</p>
+
+<div class="prompt-ref">The builder session was told that a second LLM was working through the blocking list, and to read what it had written so far and build on it. <span class="prompt-orig" data-tip="&quot;Another LLM is currently working to reverse engineer all the items you listed in that doc. In the mean time read what that LLM has written so far and work on those for now.&quot;">show original prompt</span>
+<span class="who">user · 2026-08-01 20:22Z</span></div>
+
+<p>The second LLM worked the list and closed all 48 items by Aug 10. On Aug 6 the user pointed the
+builder at the residue: <em>"Another LLM has identified the items as needed to be resolved by
+reverse engineering docs/UNRESOLVED_ITEMS.md. Read that file and resolve all the items inside."</em>
+<span class="ev" data-tip="UNRESOLVED_ITEMS.md was 2,475 lines at its Aug 7 first commit and 2,690 lines by Aug 9">The file was 2,475 lines at its Aug 7 first commit and 2,690 by Aug 9</span>. Two agents
+shared one repo, with a file as the message bus.</p>
+
+<p>The chart below shows the handoff document as a hub.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 960 340" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<defs>
+<marker id="ar2" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto">
+<path d="M0,0 L8,4 L0,8 Z" fill="var(--muted)"/>
+</marker>
+</defs>
+<rect x="40" y="138" width="180" height="64" rx="6" fill="var(--surface2)" stroke="var(--border)"><title>builder session (omp)</title></rect>
+<text x="130" y="164" font-size="11" fill="var(--fg)" text-anchor="middle">builder session</text>
+<text x="130" y="180" font-size="9" fill="var(--muted)" text-anchor="middle">(omp)</text>
+<rect x="390" y="40" width="210" height="220" rx="6" fill="var(--surface2)" stroke="var(--accent)"><title>BLOCKING_COMPONENTS.md</title></rect>
+<text x="495" y="62" font-size="11" fill="var(--fg)" text-anchor="middle">BLOCKING_COMPONENTS.md</text>
+<g font-size="10" fill="var(--fg)">
+<rect x="400" y="74" width="190" height="20" fill="var(--surface)" stroke="var(--border)"/><text x="410" y="88">Spec-Harvest</text>
+<rect x="400" y="96" width="190" height="20" fill="var(--surface)" stroke="var(--border)"/><text x="410" y="110">Simulation-Core</text>
+<rect x="400" y="118" width="190" height="20" fill="var(--surface)" stroke="var(--border)"/><text x="410" y="132">Asset-Loaders</text>
+<rect x="400" y="140" width="190" height="20" fill="var(--surface)" stroke="var(--border)"/><text x="410" y="154">Platform+Engine</text>
+<rect x="400" y="162" width="190" height="20" fill="var(--surface)" stroke="var(--border)"/><text x="410" y="176">Renderer</text>
+<rect x="400" y="184" width="190" height="20" fill="var(--surface)" stroke="var(--border)"/><text x="410" y="198">Sound+Video</text>
+<rect x="400" y="206" width="190" height="20" fill="var(--surface)" stroke="var(--border)"/><text x="410" y="220">Integration</text>
+</g>
+<text x="495" y="248" font-size="9" fill="var(--muted)" text-anchor="middle">48 tasks, two LLMs</text>
+<rect x="740" y="138" width="180" height="64" rx="6" fill="var(--surface2)" stroke="var(--border)"><title>second RE LLM</title></rect>
+<text x="830" y="174" font-size="11" fill="var(--fg)" text-anchor="middle">second RE LLM</text>
+<rect x="400" y="292" width="190" height="34" rx="6" fill="var(--surface2)" stroke="var(--border)"><title>UNRESOLVED_ITEMS.md</title></rect>
+<text x="495" y="313" font-size="11" fill="var(--fg)" text-anchor="middle">UNRESOLVED_ITEMS.md</text>
+<g stroke="var(--muted)" fill="none" stroke-width="1.3">
+<path d="M222,152 L386,152" marker-end="url(#ar2)"/>
+<path d="M388,186 L224,186" marker-end="url(#ar2)"/>
+<path d="M602,158 L736,158" marker-end="url(#ar2)"/>
+<path d="M828,204 Q800,280 594,306" marker-end="url(#ar2)"/>
+<path d="M398,308 Q210,290 130,206" marker-end="url(#ar2)"/>
+</g>
+<g font-size="9" fill="var(--muted)" text-anchor="middle">
+<text x="305" y="144">claims tasks</text>
+<text x="305" y="202">returns done + notes</text>
+<text x="669" y="138">reads phases,</text>
+<text x="669" y="150">writes task specs</text>
+<text x="762" y="268">open questions</text>
+<text x="200" y="268">answers on next pass</text>
+</g>
+</svg>
+<div class="cap">The document was the only meeting room. The builder never talked to the second model directly, only through the two files.</div>
+</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>One AI wrote BLOCKING_COMPONENTS.md (4,368 lines, 48 tasks in 7 phases) as a work order for a different AI. The second agent finished all 48 tasks in nine days without the two ever talking directly.</div>
+<h2 id="slice"><span class="secno">4.</span>Playable slice, tests first (Aug 3–8)</h2>
+<div class="prompt-ref">A plan was requested to create an actual playable version of the game. <span class="prompt-orig" data-tip="&quot;Come up with a plan to create an actual playable game.&quot;">show original prompt</span>
+<span class="who">user · 2026-08-03 15:05Z</span></div>
+<div class="prompt-ref">Implementation was directed for phases A through G, with tests written before each component and all tests passing before moving on. <span class="prompt-orig" data-tip="&quot;Start the implementation from phase A to G. For each feature, component, and phase, make sure you write the tests before you start implementing. Once you are done with the implementation of sai componment/module, make sure all the tests pass.&quot;">show original prompt</span>
+<span class="who">user · 2026-08-04 11:59Z</span></div>
+
+<p>The first reimplementation commits land Aug 7–8, after the wheel had already passed to
+DeepSeek&#8209;V4&#8209;Flash (Aug 7 21:43Z). GLM&#8209;5.2 wrote the plan and the early RE:</p>
+<ul>
+<li><code>2026-08-07 18:13</code> — "Clean-room Densha de Go! reimplementation: deferred draw-packet render pipeline"</li>
+<li><code>2026-08-07 19:03</code> — "Function-level port: physics/scoring/judge state machines, TimeCtl, controller mapping"</li>
+<li><code>2026-08-07 22:43</code> — "Playable slice: menu flow, schedule/itinerary runs, win/lose, world markers, sound, physics scale"</li>
+<li>Aug 8: 48 mechanical function-port waves "ending zero remaining mismatches". The same day added real BGM/SE audio, the weather family, and a win64 package.</li>
+</ul>
+
+<p>The project attempted Windows packaging immediately: "Can you build package the game to run natively
+on Windows, without neeeding to install aditional libraries?" (Aug 5). The first build hit a black
+screen. Out of that came a standing rule of the project: <em>"Make sure no component is stubbed out
+in the program."</em></p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The agents built the game's first playable version (menu, train schedule, win/lose, physics, sound) in one week under two rules: write the test first, and never leave a placeholder in the code.</div>
+<h2 id="direct"><span class="secno">5.</span>Aug 8: the <code>direct</code> branch cracks the clean-room wall</h2>
+<div class="prompt-ref">A &quot;direct&quot; branch was requested, implementing the game as close to the original binary as possible at the function level. <span class="prompt-orig" data-tip="&quot;Create a new branch call direct. In the direct branch, use the Ghidra MCP to implement the game as close as you can at a function level. ie. the reimplementation&#x27;s architecture, functions, and variables should be as close to the original binary as possible.&quot;">show original prompt</span>
+<span class="who">user · 2026-08-08 01:34Z</span></div>
+<div class="prompt-ref">The tiebreaker rule was set: when unsure, follow what the original binary does. <span class="prompt-orig" data-tip="&quot;When in doubt, just follow what the original binary does (eg. function call, variables, design, etc.)&quot;">show original prompt</span>
+<span class="who">user · 2026-08-08 02:30Z</span></div>
+
+<p>The switch to DeepSeek&#8209;V4&#8209;Flash had already happened at Aug 7 21:43Z, almost four
+hours <em>before</em> the branch directive (Aug 8 01:34Z). Models were swapped in anticipation of
+the denser porting work. GLM was kept&#8209;5.2 for the "is it playable?" push (Aug 8 02:36Z, Aug 9
+00:43Z), then returned to DeepSeek for the 48 waves. This
+is the moment the clean-room purity experiment ends in practice, three weeks before the formal
+byte-exact pivot. Function-level transliteration began, with the decompiler open and no wall.</p>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>On Aug 8 the user created a "direct" branch in the code repo to copy the original game's functions as closely as possible, quietly ending the clean-room experiment three weeks before the switch to full byte-exact copying.</div>
+<h2 id="vision"><span class="secno">6.</span>Aug 9–17: vision models join the loop</h2>
+<p>With the slice running, comparison moved from telemetry to pixels:</p>
+<ul>
+<li>"You can use the vision model to check the screenshot of the implementation and the original game" (Aug 9): a Qwen3.6/3.8&nbsp;27B vision model over litellm; later pinned to a direct LAN endpoint.</li>
+<li>"compare the menu screens between the original and the reimplementation visually. if any difference is found, either visually or behaviour, then fix it. repeat until no defect is detected" (Aug 16).</li>
+<li>"You can put the original game screenshot and the implementation screenshot side by side and ask the vision model to compare them." (Aug 16), plus practical tuning: "Maybe decrease the image size for the Vision LLM", "Maybe increaes the timeout".</li>
+<li>Aug 15, exact-state migration: "can you pick a random frame in a map during game play with the original game. extract the exact state of the game play, and capture a screen shot at the same time. migrate the exact [state]", then "can you derive the game state by directly examining the game process mempry", and finally "can you write the state directly into memory?" These migrations built replayable test cases from live process snapshots.</li>
+</ul>
+<p>On Aug 17 the RPi5 playthrough goal was set; the attempts failed and the goal pivoted to menu comparison (the first live route complete was logged Aug 10). Aug 18 00:01 the session's last model
+(Qwen3.8&#8209;27B&#8209;GGUF) comes online. At 03:13 the user types the byte-exact graphics
+prompt and <code>/exit</code>s. The next session (DeepSeek&#8209;V4&#8209;Flash) picks the task
+up mid-sentence. The kickoff phase ends where phase 3 begins.</p>
+
+<div class="callout"><span class="t">What this phase established</span>
+A 2-bit local model was enough for feasibility and planning. The inter-LLM handoff file
+decomposed RE work so two agents could share one repo. TDD and "no stubs" raised the floor.
+The vision-compare loop turned "does it look right?" into a repeatable check. The
+<code>direct</code> branch shows the user steering the method mid-project: when the clean-room
+wall slowed rendering work, they dropped it for the graphics path while the rest stayed
+spec-driven.</div>
+
+<details class="diag"><summary>Notable failures &amp; designs observed in this phase (1)</summary><div class="body"><p><strong>Menu photo backdrops missing on every state but the title</strong> <span class='small'>(2026-08-16)</span><br>The long-running menu blocker: sky-quad photo backdrops rendered on Title but were black on LineSelect, StartCheck, Options, SaveLoad and ReplayMenu, despite the right program and texture binding.<br><span class='small'><em>Root cause:</em> The numbered textured draws inherited the previous VAO user's vertex-attribute layout: after the menu-text font quads ran, the sky quad sampled garbage. Title worked only by luck of what the lect code left bound. Fix: emit explicit attrib setup per draw (index 0 3f, index 1 2f with the byte offset carried in the packet API). · <em>Lesson:</em> In a command-packet renderer, 'the GL state at draw time' is an implicit global that crosses subsystem boundaries. Any draw that does not declare its own attribute layout depends on whatever ran before it - and the one screen that works is not evidence the path is correct. · <em>Evidence:</em> <code>git log 2026-08-16 'menu: FIX the missing photo backdrops on non-title states (the long-running blocker)...'; same-day probes DGF_NO_FBO / DGF_INLINE (44m) and the v3d battery logs in docs/</code></span></p></div></details>
+<div class="takeaway"><span class="lbl">Takeaway</span>A Qwen3.8-27B vision model compared screenshots of the original game and the reimplementation side by side, turning "does it look right?" into a check that could be run automatically.</div>
+<div class="footnav"><a href="phase-play.html">← Phase 1</a><a href="phase-byteexact.html">Phase 3 →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

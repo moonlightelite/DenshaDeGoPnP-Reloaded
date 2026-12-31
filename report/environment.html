@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Environment · LLM RE &amp; Reimplementation</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="environment.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Process Report · The Lab</div>
+  <h1>The environment: every element, what it contributed, what it cost</h1>
+  <div class="lede">This project ran on a dense home lab: one dev desktop, two Raspberry Pi 5s, Windows boxes, two Macs, a cloud ARM node, two local GPU inference servers, a LAN Gitea with Actions, and 1.7 GB of game assets.</div>
+</div>
+
+<h2 id="inventory"><span class="secno">1.</span>The inventory</h2>
+<table class="tbl">
+<tr><th>Element</th><th>Role in the project</th><th>Contribution</th><th>Failure modes observed</th></tr>
+<tr><td><strong>Dev desktop</strong> (4 cores / 30 GB RAM, RTX 6000 Blackwell + RTX 3090)</td><td>agent host, build farm, capture rig, model server</td><td>ran all three harnesses, all sweeps, the original under qemu, and both LLM gateways</td><td>4 cores throttled parallel builds; 30 GB disk filled repeatedly (25 CI checkout failures in 12 h → the headroom gate)</td></tr>
+<tr><td><strong>Densha De Go Plug and Play game console</strong> (running the original game)</td><td>source of the game dump</td><td>game dump</td><td>n/a</td></tr>
+<tr><td><strong>Reference RPi5</strong> (running the original game)</td><td>ground truth: the unmodified armhf binary, real hardware</td><td>every visual comparison, the A/B harness's original side, capture source for the architecture report</td><td>load 9–10 during the swarm phase; gates queued; /tmp hit 99% and 7 GB of agent scratch had to be evicted</td></tr>
+<tr><td><strong>Second RPi5</strong> (the implementation)</td><td>ARM test bed for the reimplementation</td><td>cross-compile target</td><td>compete for the same LAN SSH multiplexing; needed its own build slots</td></tr>
+<tr><td><strong>Windows boxes</strong> (one SSH, one GPU via RDP)</td><td>where the user actually played the builds</td><td>highest-signal defect reports in the corpus came from watching these screens; agent installed its own SSH server over RDP</td><td>RDP freezes, blank windows, muted Realtek audio endpoint (OpenAL couldn't see it), mingw runtime DLL missing from artifacts</td></tr>
+<tr><td><strong>Mac M3 + Mac M1</strong></td><td>native ARM execution of the <em>original</em> binary; Lima VM for tests</td><td>a third reference platform; caught ARM-specific divergences the x86 builds masked</td><td>gfx aborts flaky under Lima</td></tr>
+<tr><td><strong>Amazon EC2 Graviton ARM instance</strong></td><td>armhf builds + reference captures for the Claude swarm</td><td>build slot parallelism for the swarm's 67 worktrees</td><td>one more SSH endpoint to babysit</td></tr>
+<tr><td><strong>LAN Gitea + Actions</strong></td><td>repo hosting, CI, per-commit video recording</td><td>caught the checkout break in run #1; clean-build-only breakers; 4 GB of retained playthrough evidence (see <a href="#ci">§3</a>)</td><td>660 of 778 CI runs red for 26 days (alert fatigue); disk-headroom gate; runner contention</td></tr>
+<tr><td><strong>GPU inference servers</strong> (vLLM on RTX 6000 Blackwell; vLLM on RTX 3090; llama.cpp for GGUF; litellm fronting them)</td><td>the local model fleet</td><td>~26k main-thread assistant events on Qwen3.8-27B; the Aug 26 → Oct 16 grind's volume ran on the RTX 6000 Qwen FP16 vLLM server (62.3k of 65.1k grind-era events, 84.8M of 88.6M output tokens), with the 3090 INT8 serving a secondary workpool tier</td><td>litellm queueing (41–69% of GGUF calls waited &gt;60 s for first token); a 7.7 h outage on Nov 4 (23,364 empty responses auto-retried) — see <a href="#stacks">§4</a></td></tr>
+<tr><td><strong>Cloud LLM APIs</strong> (GPT-5.6 tiers, Claude tiers, Zhipu's GLM API)</td><td>heavy subagent volume + swarm brain + escalation tier</td><td>56.8k subagent events on one GPT tier; the swarm's debugging; escalation when local models failed</td><td>subscription usage limits (10 usage-limit pauses across 5 days (plus 11 unmet-goal pauses on 2 further days), each followed by the auto-continue loop); cost visibility (see <a href="models.html">Models</a>)</td></tr>
+</table>
+
+<h2 id="rigs"><span class="secno">2.</span>What each environment element taught</h2>
+<p>The project's verification philosophy was <strong>one game, many rigs</strong>. The original ran
+natively on ARM (RPi5, M3 Mac) and translated on x86 (qemu-user + Mesa). The reimplementation ran on
+all of the above plus a browser. Each pairing showed a different kind of bug:</p>
+<ul>
+<li><strong>RPi5 vs desktop</strong> exposed the llvmpipe-vs-Mali rendering divergences. The Oct 5–6 departure-stall wedge was a software-rasterizer interaction, invisible on the Pi's GLES path.</li>
+<li><strong>Windows vs Linux</strong> exposed packaging and audio: the mingw DLL, and the muted Realtek endpoint OpenAL couldn't enumerate. Both were fixed by shipping a dedicated <code>win_audio_check</code> tool.</li>
+<li><strong>M3 Mac (native ARM)</strong> was the closest thing to the game's birth platform: the original binary ran unmodified, making byte-level comparisons meaningful without emulation.</li>
+<li><strong>The browser (web demo)</strong> was the strictest environment of all: WebGL2 rejected constructs desktop GL silently accepted, such as unsized internal formats. The event loop demanded yields, and audio autoplay policies intervened.</li>
+</ul>
+<div class="callout"><span class="t">What would have helped</span>
+A second x86 GPU box for true-GPU CI. The record runner was llvmpipe-only, so videos validated logic but never the real rendering path. A faster data disk: the <span class="ev" data-tip="About 3 minutes of load time per boot on this disk, enough to shift drive timing and cause departure-handshake flakes">3-minute load</span> dominated drive timing. An earlier second RPi5, since the A/B pairing only stabilized in September. And per-fleet token metering from day one: usage existed in the omp database, but nothing surfaced cost per fleet until this audit.</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>Running the game on desktop Linux, Windows, WebGL2, and ARM found different kinds of bugs on each: sound problems, rendering differences, and strict format checks that only one platform caught.</div>
+<h2 id="ci"><span class="secno">3.</span>CI and the per-commit recording</h2>
+<p>Gitea Actions ran from Oct 3 to Nov 7. The three workflows logged <span class="ev" data-tip="1,110 runs and 297.9 runner-hours across ci.yml, playthrough.yml, and the short-lived A/B job">1,110 runs and 297.9 runner-hours</span>. <code>ci.yml</code> (three build lanes + ctest) ran <span class="ev" data-tip="778 runs: 44 success, 660 fail, 74 cancelled, 244.1 runner-hours, as tabulated below">778 runs</span>. <code>playthrough.yml</code> (recorded
+autodrive of Yamanote A01) ran <span class="ev" data-tip="211 runs: 133 success, 25 fail, 52 cancelled, 47.2 runner-hours, as tabulated below">211 runs</span>. The short-lived A/B job ran <span class="ev" data-tip="121 runs from Oct 6 to 14: only 5 success, 114 fail, 2 cancelled, 6.6 runner-hours, as tabulated below">121 runs</span> before the recorded-playthrough job replaced it.</p>
+
+<table class="tbl">
+<tr><th>Workflow</th><th>Runs</th><th>Success</th><th>Fail</th><th>Cancelled</th><th>Median</th><th>Runner-hours</th></tr>
+<tr><td>ci.yml</td><td class="num">778</td><td class="num">44</td><td class="num">660</td><td class="num">74</td><td class="num">24.8 min</td><td class="num">244.1</td></tr>
+<tr><td>playthrough.yml</td><td class="num">211</td><td class="num">133</td><td class="num">25</td><td class="num">52</td><td class="num">10.4 min</td><td class="num">47.2</td></tr>
+<tr><td>ab.yml (Oct 6–14)</td><td class="num">121</td><td class="num">5</td><td class="num">114</td><td class="num">2</td><td class="num">2.1 min</td><td class="num">6.6</td></tr>
+</table>
+
+<p><strong>What it caught, with response times:</strong></p>
+<ul>
+<li>The <code>save/</code> checkout break in run #1 (fixed one minute after the workflow commit)</li>
+<li>Clean-build-only compile breakers that a warm local workspace hid for weeks (a test calling a never-ported function, a missing <code>&lt;cstdlib&gt;</code>)</li>
+<li>The missing mingw runtime DLL</li>
+<li>The blank-video defect (llvmpipe's DRI driver package absent; fixed ~2 h after the first run)</li>
+</ul>
+<p><strong>What it changed:</strong> the recording became the debug loop.
+The project derived research verdicts from videos. Fixes were verified by "<span class="ev" data-tip="The recorded autodrive playthrough of Yamanote A01 returning an all-green 140 of 140 result, quoted from the log">the playthrough 140/140</span>". <span class="ev" data-tip="4 GB of recorded playthrough evidence retained from the CI recordings">4&nbsp;GB of recordings</span> were retained as evidence.</p>
+<p><strong>What it missed:</strong> gameplay <em>quality</em>. The overspeed-judge bug (deductions while
+under the limit) was never noticed until a human reported it, despite <span class="ev" data-tip="More than 130 green recorded playthroughs ran before the overspeed-judge bug reached a user report">130+ green playthroughs</span>. The verbatim autodrive tests only on one fixed route, so judge-fairness and route-coverage defects pass CI tests.
+And <span class="ev" data-tip="660 of 778 ci.yml runs failed continuously for 26 days, so a red result carried no information">660 of 778 runs red for 26 days</span> meant "failure" carried no signal. The informative events were the
+<span class="ev" data-tip="Only 44 of the 778 ci.yml runs succeeded, and nothing paged on those successes">44 successes</span>, and nothing paged on those.</p>
+
+<p>The chart below breaks the three workflows down by outcome.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 900 260" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<title>CI workflow outcomes: success, failed, cancelled runs per workflow</title>
+<rect x="50" y="40" width="830" height="170" fill="none" stroke="var(--border)"/>
+<line x1="50" y1="167.5" x2="880" y2="167.5" stroke="var(--border)"/>
+<line x1="50" y1="125" x2="880" y2="125" stroke="var(--border)"/>
+<line x1="50" y1="82.5" x2="880" y2="82.5" stroke="var(--border)"/>
+<text x="44" y="213.5" font-size="10" fill="var(--muted)" text-anchor="end">0</text>
+<text x="44" y="171" font-size="10" fill="var(--muted)" text-anchor="end">200</text>
+<text x="44" y="128.5" font-size="10" fill="var(--muted)" text-anchor="end">400</text>
+<text x="44" y="86" font-size="10" fill="var(--muted)" text-anchor="end">600</text>
+<rect x="50" y="14" width="10" height="10" fill="var(--good)"/><text x="66" y="23" font-size="10" fill="var(--fg)">success</text>
+<rect x="135" y="14" width="10" height="10" fill="var(--err)"/><text x="151" y="23" font-size="10" fill="var(--fg)">failed</text>
+<rect x="212" y="14" width="10" height="10" fill="var(--warn)"/><text x="228" y="23" font-size="10" fill="var(--fg)">cancelled</text>
+<!-- ci.yml: 778 = 44/660/74 -->
+<rect x="130" y="200.65" width="120" height="9.35" fill="var(--good)"><title>ci.yml success: 44 runs</title></rect>
+<rect x="130" y="60.4" width="120" height="140.25" fill="var(--err)"><title>ci.yml failed: 660 runs</title></rect>
+<rect x="130" y="44.67" width="120" height="15.73" fill="var(--warn)"><title>ci.yml cancelled: 74 runs</title></rect>
+<text x="190" y="209" font-size="9" fill="var(--fg)" text-anchor="middle">44</text>
+<text x="190" y="134" font-size="10" fill="var(--fg)" text-anchor="middle">660</text>
+<text x="190" y="56.5" font-size="9" fill="var(--fg)" text-anchor="middle">74</text>
+<text x="190" y="38" font-size="11" fill="var(--fg)" text-anchor="middle">778</text>
+<text x="190" y="224" font-size="11" fill="var(--fg)" text-anchor="middle">ci.yml</text>
+<text x="190" y="238" font-size="10" fill="var(--muted)" text-anchor="middle">244.1 h</text>
+<!-- playthrough.yml: 211 = 133/25/52 -->
+<rect x="400" y="181.74" width="120" height="28.26" fill="var(--good)"><title>playthrough.yml success: 133 runs</title></rect>
+<rect x="400" y="176.43" width="120" height="5.31" fill="var(--err)"><title>playthrough.yml failed: 25 runs</title></rect>
+<rect x="400" y="165.38" width="120" height="11.05" fill="var(--warn)"><title>playthrough.yml cancelled: 52 runs</title></rect>
+<text x="460" y="199.5" font-size="9" fill="var(--fg)" text-anchor="middle">133</text>
+<text x="460" y="174.5" font-size="9" fill="var(--fg)" text-anchor="middle">52</text>
+<text x="460" y="158" font-size="11" fill="var(--fg)" text-anchor="middle">211</text>
+<text x="460" y="224" font-size="11" fill="var(--fg)" text-anchor="middle">playthrough.yml</text>
+<text x="460" y="238" font-size="10" fill="var(--muted)" text-anchor="middle">47.2 h</text>
+<!-- ab.yml: 121 = 5/114/2 -->
+<rect x="670" y="208.94" width="120" height="1.06" fill="var(--good)"><title>ab.yml success: 5 runs</title></rect>
+<rect x="670" y="184.71" width="120" height="24.23" fill="var(--err)"><title>ab.yml failed: 114 runs</title></rect>
+<rect x="670" y="184.29" width="120" height="0.42" fill="var(--warn)"><title>ab.yml cancelled: 2 runs</title></rect>
+<text x="730" y="200.5" font-size="10" fill="var(--fg)" text-anchor="middle">114</text>
+<text x="730" y="177" font-size="11" fill="var(--fg)" text-anchor="middle">121</text>
+<text x="730" y="224" font-size="11" fill="var(--fg)" text-anchor="middle">ab.yml</text>
+<text x="730" y="238" font-size="10" fill="var(--muted)" text-anchor="middle">6.6 h</text>
+<text x="880" y="238" font-size="10" fill="var(--muted)" text-anchor="end">total: 297.9 runner-hours</text>
+</svg>
+<div class="cap">1,110 runs total, 660 of them failed. The recording workflow (playthrough) was the healthiest. The retained videos are <span class="ev" data-tip="136 recorded video artifacts kept as evidence, about 4.0 GB in total">136 artifacts at about 4.0 GB</span>.</div>
+</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The project's CI (Oct 3 to Nov 7) caught compile errors and packaging problems within hours, but it couldn't tell whether the game played correctly. 660 of its 778 runs failed for 26 straight days, which made the failures meaningless.</div>
+<h2 id="stacks"><span class="secno">4.</span>The inference stacks: litellm, llama.cpp, vLLM</h2>
+<p>The serving layer changed three times, and the seams show in the artifacts:</p>
+<table class="tbl">
+<tr><th>Stack</th><th>When</th><th>Served</th><th>Measured behavior</th></tr>
+<tr><td><strong>litellm gateway</strong></td><td>Jul 31 – Aug 21 (first half)</td><td>local GGUF models (GLM-5.2 IQ2_XXS, Qwen3.8-27B Q8/unquant) + remote DeepSeek-V4-Flash</td><td>TTFT consumed 57–96% of call time on GGUF rows: 41.2% of subagent calls waited &gt;60 s for the first token; the 2-bit GLM era averaged <strong>36.5 min</strong> to first token (68.8% of calls). litellm's queue was the bottleneck (confirmed by the TTFT distribution: 41–69% of calls waited over 60 s for the first token) — and the TTFT distribution is the artifact evidence: one in-flight request at a time per model, queueing everything else.</td></tr>
+<tr><td><strong>vLLM on RTX 3090</strong></td><td>Aug 23 – Sep 17</td><td>Qwen3.8-27B INT8-W8A16-MTP</td><td>18.5 tok/s decode, 39.4 s average TTFT; under subagent storms the average TTFT rose to 394 s (26.4% of calls &gt;60 s). One spawn storm logged ~100 model-change events in 10 seconds followed by "The subagent failed".</td></tr>
+<tr><td><strong>vLLM on RTX 6000 Blackwell</strong></td><td>Aug 23 – Oct 1 (Qwen FP16), Oct 1 – present (NVFP4)</td><td>Qwen3.8-27B BF16 (the grind's workhorse), then GLM-5.3-Flash-NVFP4</td><td>90.4 tok/s (Qwen BF16), 26.5 s storm TTFT (4.5% &gt;60 s); NVFP4 GLM: 66.2 tok/s effective, 1.9% slow calls. One failure on record: the Nov 4 outage — 23,364 empty responses auto-retried for 7.7 h before recovering.</td></tr>
+<tr><td><strong>llama.cpp (GGUF)</strong></td><td>Jul 31 – Aug 21, Oct 22–30 (bounced back for an era)</td><td>unsloth quants</td><td>best GGUF 30.0 tok/s vs vLLM's 90.4 — ~3× — with 200–2,193 s TTFTs; one anomaly saw glm5.3 GGUF run 25.5 tok/s on the 3090 but 4.36 on the 6000 (likely CPU-offload contention [INFERENCE]).</td></tr>
+</table>
+<p>The Aug 26 09-second model switch (rtx6000 Qwen → rtx3090 INT8) was a roster change, not an escape
+from litellm. The genuine litellm escapes are visible in the artifacts. The Aug 18 oscillation stacked
+<span class="ev" data-tip="Three model switches with 19.5 s, 58.6 s, and 14.8 s gaps on Aug 18">three switches in 19.5, 58.6, and 14.8 second gaps</span>. The Aug 21 burst added
+<span class="ev" data-tip="Four model switches within 47 minutes on Aug 21">four switches in 47 minutes</span>, the user swapping servers to get around
+the queue. The end state (vLLM + NVFP4 on the 6000 for everything local) is the fastest and most
+reliable stack observed across the whole project.</p>
+
+<p>The chart below compares time to first token under calm load and under a subagent storm.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 900 280" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<title>Time to first token under normal load vs subagent storm, by GPU</title>
+<rect x="50" y="50" width="820" height="180" fill="none" stroke="var(--border)"/>
+<line x1="50" y1="185" x2="870" y2="185" stroke="var(--border)"/>
+<line x1="50" y1="140" x2="870" y2="140" stroke="var(--border)"/>
+<line x1="50" y1="95" x2="870" y2="95" stroke="var(--border)"/>
+<text x="44" y="233.5" font-size="10" fill="var(--muted)" text-anchor="end">0</text>
+<text x="44" y="188.5" font-size="10" fill="var(--muted)" text-anchor="end">100</text>
+<text x="44" y="143.5" font-size="10" fill="var(--muted)" text-anchor="end">200</text>
+<text x="44" y="98.5" font-size="10" fill="var(--muted)" text-anchor="end">300</text>
+<text x="44" y="53.5" font-size="10" fill="var(--muted)" text-anchor="end">400</text>
+<text x="50" y="36" font-size="11" fill="var(--muted)">time to first token (s)</text>
+<rect x="600" y="16" width="10" height="10" fill="var(--c1)"/><text x="616" y="25" font-size="10" fill="var(--fg)">RTX 6000 Blackwell</text>
+<rect x="752" y="16" width="10" height="10" fill="var(--c2)"/><text x="768" y="25" font-size="10" fill="var(--fg)">RTX 3090</text>
+<!-- normal load -->
+<rect x="160" y="225.81" width="110" height="4.19" fill="var(--c1)"><title>RTX 6000 Blackwell, normal load: 9.3 s</title></rect>
+<rect x="290" y="212.27" width="110" height="17.73" fill="var(--c2)"><title>RTX 3090, normal load: 39.4 s</title></rect>
+<text x="215" y="219" font-size="10" fill="var(--fg)" text-anchor="middle">9.3</text>
+<text x="345" y="205.5" font-size="10" fill="var(--fg)" text-anchor="middle">39.4</text>
+<text x="280" y="254" font-size="11" fill="var(--fg)" text-anchor="middle">normal load</text>
+<!-- subagent storm -->
+<rect x="500" y="218.07" width="110" height="11.93" fill="var(--c1)"><title>RTX 6000 Blackwell, subagent storm: 26.5 s</title></rect>
+<rect x="630" y="52.7" width="110" height="177.3" fill="var(--c2)"><title>RTX 3090, subagent storm: 394 s</title></rect>
+<text x="555" y="211.5" font-size="10" fill="var(--fg)" text-anchor="middle">26.5</text>
+<text x="685" y="46" font-size="10" fill="var(--fg)" text-anchor="middle">394</text>
+<text x="620" y="254" font-size="11" fill="var(--fg)" text-anchor="middle">subagent storm</text>
+</svg>
+<div class="cap">Linear scale on purpose: the 394 s storm reading is the serving stack failing under concurrency, not the GPU being slow.</div>
+</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>How The AI models were hosted mattered more than which model ran: litellm's one-request-at-a-time queue slowed down the first half of the project, and switching to vLLM on the RTX 6000 fixed it.</div>
+<h2 id="verdicts"><span class="secno">5.</span>Environment verdicts</h2>
+<table class="tbl">
+<tr><th>Element</th><th>Verdict</th></tr>
+<tr><td>Live original on reachable hardware</td><td class="ok">Indispensable: every claim checked against the real thing; no reconstructed reference ever fooled the loop</td></tr>
+<tr><td>The harness (Xvfb + autodrive + telemetry)</td><td class="ok">Indispensable: turned "does it look right?" into numbers; every measurement in this report is a rerun of it</td></tr>
+<tr><td>CI + video recording</td><td class="wn">Net positive, mis-tuned: great catches, 4 GB of evidence, but red-as-baseline wasted 26 days of signal</td></tr>
+<tr><td>litellm (first half)</td><td class="bad">Bottleneck: single-slot queueing under a workpool designed for concurrency; the artifacts show the workarounds</td></tr>
+<tr><td>vLLM on the RTX 6000</td><td class="ok">Best-in-project: 90 tok/s class, 1.9% slow calls, one recorded outage</td></tr>
+<tr><td>Browser as target platform</td><td class="wn">Harsh but honest: surfaced three real defect classes desktop GL had normalized</td></tr>
+<tr><td>4-core CPU + 30 GB disk</td><td class="bad">Ceiling: parallel builds and CI workspaces fought for the same headroom; the only element money could trivially have fixed</td></tr>
+</table>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>Two things mattered more than anything else: the unmodified original game running on a computer the agents could reach, and a test harness that turned "does it look right?" into actual numbers.</div>
+<div class="footnav"><a href="timeline.html">← Timeline</a><a href="harnesses.html">Harnesses &amp; Routing →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

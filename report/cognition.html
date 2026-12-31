@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cognition · CoT &amp; Model Behavior</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="cognition.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Process Report · Model Behavior</div>
+  <h1>Cognition: context, chain-of-thought, and what models cost</h1>
+  <div class="lede">How the models behaved: what bigger and smaller context windows did to the work, and what the 501-transcript chain-of-thought audit revealed about degradation and recovery. It closes with the paid-vs-local accounting.</div>
+  <div class="meta">Companion to the <a href="models.html">Models &amp; Serving</a> page (fleet catalog, GPU comparison, quantization ledger).</div>
+</div>
+<h2 id="context"><span class="secno">5.</span>Context length: what bigger (and smaller) windows did to the work</h2>
+<p>The sessions pinned enormous contexts (<span class="ev" data-tip="The Aug 26 omp mainline session ran to about 891k tokens of context.">the Aug 26 mainline ran to ≈<strong>891k tokens</strong></span>),
+and the logs show both what that bought and what it cost:</p>
+<ul>
+<li><strong>Small windows forced the project's best invention.</strong> The Codex goal loop hit <span class="ev" data-tip="12 context compactions in one 19-hour window on the Codex goal loop.">12 context compactions in one 19-hour window</span>. The response was the survey-file system: dated research docs ending in "Recommended next task". It was external memory that any next session could execute against. The grind's per-week continuity across model swaps is downstream of that design.</li>
+<li><strong>Big windows enabled long-range coherence.</strong> The Aug 26 session held two months of state in one thread, which is how defect triage stayed consistent ("Use a subagent for this." dispatches reference defects from days earlier).</li>
+<li><strong>But saturation visibly degraded output before anything crashed.</strong> The Oct 7 window saw <span class="ev" data-tip="8,109 GLM-5.3 thinking events averaging 67 chars (near-empty reasoning) at ~891k context.">8,109 GLM-5.3 thinking events averaging 67 chars</span> at ~891k context. That is near-empty reasoning. The session self-recovered ~10 h later when the compaction cycle ran. No user prompt was involved [INFERENCE: saturation-driven].</li>
+<li><strong>Compaction churn is its own cost:</strong> <span class="ev" data-tip="575 compaction events in the Aug 18 omp session.">575 compaction events in the Aug 18 session</span>. Each is lost context the survey files had to re-absorb.</li>
+<li><strong>Correlation with output volume.</strong> The mid-size local eras produced the most mechanical throughput (<span class="ev" data-tip="319-commit weeks of function ports in the mid-size local eras.">319-commit weeks of function ports</span>). The large-context local eras produced the integration-heavy work (swarm, triage). Task mix confounds the comparison, so treat it as an observation, not a law [INFERENCE].</li>
+</ul>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The AI sessions used context windows from small (which forced the team to write survey files as external memory) to about 891,000 tokens (enough to hold two months of work). When the window filled up, output quality dropped before anything broke.</div>
+<h2 id="cot"><span class="secno">6.</span>Inside the chain-of-thought: 501 transcripts audited</h2>
+<p>The audit streamed and measured every thinking event in every omp transcript (<span class="ev" data-tip="The audit covered one top-level omp transcript plus 496 workpool files, 501 in total.">top-level + 496
+workpool files</span>). The highlights follow:</p>
+
+<table class="tbl">
+<tr><th>Model</th><th>CoT style (measured)</th><th>Efficiency (CoT per output)</th><th>Signature failure</th></tr>
+<tr><td>gpt-5.6-luna</td><td>visible CoT is a <strong>placeholder</strong>: 84% literally empty (median 45 chars) — reasoning happens server-side and is not streamed</td><td>14.15M reasoning tokens vs output = 0.78 reasoning-tokens per output-token (reported, not visible)</td><td>none visible — you cannot audit what you cannot see; the advisor channel ran on it for a month</td></tr>
+<tr><td>Qwen3.8-27B (+INT8)</td><td>thinks the most: ~26.6k CoT chars per 1k output chars (INT8: 31.4k); p95 CoT 14.1k chars</td><td>0.81 reasoning tokens per output token</td><td>the most loop degeneration: 2.4k loop-flagged CoTs, including 15k-char thinking trails ending in endless <code>00 00 00 00…</code> hex echo</td></tr>
+<tr><td>DeepSeek-V4-Flash</td><td>the economist: mean 1,557 chars, tightest tail (p95 4.4k)</td><td>lowest visible CoT-per-output of the main brains</td><td>none pronounced; the steady port-era brain</td></tr>
+<tr><td>GLM-5.3-Flash (NVFP4)</td><td>short bursts; median visible CoT ≈ 0</td><td>fastest mean turn (4.2 s)</td><td>the Oct 7 saturation collapse (67-char average CoT over 8,109 events) and the Nov 4 empty-response storm</td></tr>
+<tr><td>GLM-5.2 (IQ2_XXS)</td><td>366 s mean turn time — the quant hit latency hardest</td><td>—</td><td>planning-quality output despite the speed; visual judgment delegated away</td></tr>
+</table>
+
+<h3>Does a model "lose intelligence internally"? Yes: measurably, and recoverably.</h3>
+<ul>
+<li><strong>Trends:</strong> the Jul 31 session's mean CoT length <span class="ev" data-tip="Mean CoT length across the Jul 31 session's thirds: 1,766 → 1,696 → 1,253 chars, a mild shortening.">slid 1,766 → 1,696 → 1,253 across its thirds</span> (mild shortening). The Aug 18 DeepSeek session went <span class="ev" data-tip="Mean CoT length across the Aug 18 DeepSeek session's thirds: 4,202 → 2,694 → 2,775 chars, a dip then a partial rebound.">4,202 → 2,694 → 2,775</span>, a dip then partial rebound. The Aug 26 middle-third collapse is the extreme case above.</li>
+<li><strong>Triggers:</strong> <span class="ev" data-tip="In the Aug 18 session, 1,002 thinking events over 4k chars immediately followed tool results over 8k chars. Big hex dumps inflate reasoning.">1,002 thinking events &gt;4k chars in the Aug 18 session immediately followed &gt;8k-char tool results</span> (big hex dumps inflate reasoning). <span class="ev" data-tip="CoT length shifted ±30–100% at each of 34 model switches.">34 model switches shifted CoT length ±30–100% at the switch</span>. Compactions and context saturation precede the collapses.</li>
+<li><strong>The cleanest "reasoning shutdown" on record:</strong> the Nov 4 outage. <span class="ev" data-tip="23,098 assistant messages with ~0 CoT, 0 reasoning tokens, and ~4 output tokens each.">23,098 assistant messages carried ~0 CoT and ~4 output tokens each</span>. The gateway served hollow responses for 7.7 h, and the harness auto-retried the whole time. This was not degraded reasoning but <em>absent</em> reasoning, which is the same user-visible symptom.</li>
+<li><strong>Recovery and steering:</strong> fresh directives reset CoT upward within 1–3 turns <span class="ev" data-tip="Prompt &quot;fix all graphics glitches&quot;: 1,278 → 7,122, then 2,556/4,108 chars. Prompt &quot;Windows black screen&quot;: 818 → 3,905.">(two logged resets)</span>. The Oct 7 saturation collapse self-recovered with the compaction cycle in ~10 h. Steerability survives degradation, and the loop can be walked back out.</li>
+<li><strong>Loop degeneration is model-specific.</strong> Qwen variants produced <span class="ev" data-tip="2.4k sampled Qwen CoTs flagged as loops: repetitive text trailing into token echo.">2.4k sampled CoTs flagged as loops</span> (repetitive text trailing into token echo). That is the failure mode behind "the model was giving incorrect output" moments.</li>
+</ul>
+<div class="takeaway"><span class="lbl">Takeaway</span>Reading the AI models' internal thinking logs (501 transcripts) showed problems hours before they caused bad output: thinking got shorter, repetition appeared, and empty responses predicted server failures.</div>
+<h2 id="paid"><span class="secno">7.</span>Paid vs open-source: the accounting</h2>
+
+<p>The project ran both, and the logs allow an actual accounting. Scope note: Claude Code ran on a
+subscription, so its cost is the plan price, not metered tokens. DeepSeek's charge is an estimate
+[INFERENCE]. Local cost = <span class="ev" data-tip="Local cost model: 600 W wall power at $0.15/kWh, plus 3-year hardware amortization.">600&nbsp;W wall power at $0.15/kWh plus 3-year hardware amortization</span>.</p>
+
+<table class="tbl">
+<tr><th>Metric</th><th>Open-source / local fleet</th><th>Paid fleet</th></tr>
+<tr><td>Share of the ~166M output tokens</td><td class="num"><strong>~80%</strong> (132.7M)</td><td class="num">~20% (33.8M: luna 18.1M, Claude 12.4M, z-ai + astra the rest)</td></tr>
+<tr><td>Commits attributed (by window + worktree)</td><td class="num">7,352 of 8,549</td><td class="num">~1,190 (Claude swarm) + the Codex RE era</td></tr>
+<tr><td>Tokens per commit (fleet window)</td><td class="num">19.7k (omp grind)</td><td class="num"><strong>10.5k</strong> (Claude swarm); 32.2k (Codex era)</td></tr>
+<tr><td>Throughput (event-timing)</td><td class="num">NVFP4 62 tok/s (101.6 measured directly); INT8 3.2; IQ2 ~2</td><td class="num">luna 34.5; z-ai 25.1</td></tr>
+<tr><td>Subagent task success without respawn (40-sample audit)</td><td class="num">NVFP4 <strong>8/8</strong>, Qwen FP16 60%, INT8 38%, GGUF 33%, DeepSeek 0% (tool-call format breakdowns)</td><td class="num">luna 99.8% request success; z-ai 50% (died on 508 content-filter 403s, 9.4% of calls, not capability)</td></tr>
+<tr><td>Metered cost</td><td class="num">≈ $685 infra → <strong>$5.2 / 1M output tokens</strong></td><td class="num">≈ $333 metered (luna $194, z-ai $92, DeepSeek ~$42, astra ~$5) + subscription</td></tr>
+<tr><td>Counterfactual</td><td class="num">—</td><td class="num">the same output volume at glm-5.3-flash API rates ≈ <strong>$3,160</strong> (dominated by Qwen's 12.3B uncached input tokens). Local ran it for ~$685</td></tr>
+<tr><td>All-in</td><td class="num" colspan="2">≈ <strong>$0.16 per commit</strong> across the whole project</td></tr>
+</table>
+
+<h3>The cleanest experiment: same model, two servings</h3>
+<p>GLM-5.3-Flash ran twice: once through the paid Zhipu API, once locally on NVFP4. The paid path ran at
+25 tok/s, with <span class="ev" data-tip="Content-filter 403s on 9.4% of Zhipu API calls, the &quot;508&quot; rejections.">content-filter 403s on 9.4% of calls</span> (the "508" rejections). It was abandoned after two days.
+The local path ran at 62–102 tok/s with a ~1.4% error rate excluding bugs. Its 1M-token context cut
+compactions ~10× (<span class="ev" data-tip="29.4B cache-read tokens were served from cache on the local NVFP4 stack.">29.4B
+cache-read tokens served from cache</span>). <strong>The serving path beat the checkpoint choice.</strong></p>
+
+<h3>Escalation patterns (when paid was worth it)</h3>
+<ul>
+<li>Aug 18: GGUF subagents gave incorrect output → model switched + luna added to the pool → landed. The one clear paid-rescues-local event.</li>
+<li>Oct 1: <span class="ev" data-tip="13 resent bug reports on Oct 1 triggered the Qwen3.8 → NVFP4 GLM-5.3 upgrade.">13 resent bug reports</span> went Qwen3.8 → NVFP4 GLM-5.3, a <em>local-to-local</em> upgrade. Capability wasn't the bottleneck, serving was.</li>
+<li>The Claude swarm's 10.5k tokens/commit is the best ratio in the project; paid models were surgical where tasks were integration-shaped, not volume-shaped.</li>
+</ul>
+
+<h3>Beyond cost-per-useful-work: the metric list</h3>
+<table class="tbl">
+<tr><th>Metric</th><th>Why it matters</th><th>Measured here</th></tr>
+<tr><td>Tokens per commit</td><td>efficiency of turning compute into durable work</td><td>10.5k (paid swarm) vs 19.7k (local grind) vs 32.2k (Codex RE)</td></tr>
+<tr><td>Task success without respawn</td><td>real throughput of a workpool, not paper throughput</td><td>NVFP4 100% → DeepSeek 0% (serving-flavored failures, not capability)</td></tr>
+<tr><td>Escalation lift</td><td>does the expensive call actually land?</td><td>Aug 18 luna rescue: yes. Oct 1: local upgrade sufficed.</td></tr>
+<tr><td>Autonomy span</td><td>events between interventions</td><td>goal windows: 212 commits/day vs 10.7 baseline</td></tr>
+<tr><td>Serving reliability</td><td>failure modes dominate at fleet scale</td><td>content filters (z-ai), quota limits (luna), queueing (litellm), empty-response storms (NVFP4 Nov 4)</td></tr>
+<tr><td>What context length costs</td><td>cache-hit pricing changes the bill 10×</td><td>29.4B cache-read tokens on the local stack; the counterfactual API bill is input-dominated</td></tr>
+</table>
+<p><strong>Conclusion.</strong> For this project the split was right. Local models carried about 80% of the
+volume at ~5× under API pricing. The paid models were bought exactly where they were strongest:
+long-horizon debugging (the swarm's best tokens-per-commit) and one rescue of a failing local fleet.
+The deciding factor was never raw capability. The same GLM checkpoint underperformed via API and
+exceled locally. It was <strong>serving: throughput, filters, quotas, and context economics</strong>.
+Anyone replicating this should budget serving infrastructure as seriously as model choice.</p>
+
+
+<p>Where the ~166M output tokens came from.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 900 260" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<title>Output token sources: local fleet 79.7%, gpt-5.6-luna 10.9%, Claude 7.5%, other paid 2.0%</title>
+<circle cx="250" cy="130" r="80" fill="none" stroke="var(--surface2)" stroke-width="30"/>
+<circle cx="250" cy="130" r="80" fill="none" stroke="var(--c1)" stroke-width="30" stroke-dasharray="401.62 502.65" transform="rotate(-90 250 130)"><title>local fleet: 132.7M output tokens (79.9%)</title></circle>
+<circle cx="250" cy="130" r="80" fill="none" stroke="var(--c2)" stroke-width="30" stroke-dasharray="54.79 502.65" transform="rotate(197.64 250 130)"><title>gpt-5.6-luna: 18.1M output tokens (10.9%)</title></circle>
+<circle cx="250" cy="130" r="80" fill="none" stroke="var(--c3)" stroke-width="30" stroke-dasharray="37.70 502.65" transform="rotate(236.88 250 130)"><title>Claude: 12.4M output tokens (7.5%)</title></circle>
+<circle cx="250" cy="130" r="80" fill="none" stroke="var(--c4)" stroke-width="30" stroke-dasharray="10.05 502.65" transform="rotate(263.88 250 130)"><title>other paid (z-ai + astra): ~3.3M output tokens (2.0%)</title></circle>
+<text x="250" y="128" font-size="20" fill="var(--fg)" text-anchor="middle">~166M</text>
+<text x="250" y="148" font-size="11" fill="var(--muted)" text-anchor="middle">output tokens</text>
+<rect x="430" y="75" width="12" height="12" fill="var(--c1)"/><text x="450" y="85" font-size="11" fill="var(--fg)">local fleet</text><text x="720" y="85" font-size="11" fill="var(--muted)" text-anchor="end">132.7M · 79.9%</text>
+<rect x="430" y="105" width="12" height="12" fill="var(--c2)"/><text x="450" y="115" font-size="11" fill="var(--fg)">gpt-5.6-luna</text><text x="720" y="115" font-size="11" fill="var(--muted)" text-anchor="end">18.1M · 10.9%</text>
+<rect x="430" y="135" width="12" height="12" fill="var(--c3)"/><text x="450" y="145" font-size="11" fill="var(--fg)">Claude</text><text x="720" y="145" font-size="11" fill="var(--muted)" text-anchor="end">12.4M · 7.5%</text>
+<rect x="430" y="165" width="12" height="12" fill="var(--c4)"/><text x="450" y="175" font-size="11" fill="var(--fg)">other paid (z-ai + astra)</text><text x="720" y="175" font-size="11" fill="var(--muted)" text-anchor="end">~3.3M · 2.0%</text>
+</svg>
+<div class="cap">Local hardware served about 80% of all output tokens; paid models were surgical, mostly the luna workpool tier.</div>
+</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>Free local models did about 80% of all the work (132 million out of 166 million output tokens) at about $5 per million tokens, roughly 5 times cheaper than commercial API rates. The project saved paid models for hard debugging tasks.</div>
+
+<div class="footnav"><a href="models.html">← Models &amp; Serving</a><a href="tokens.html">Token Statistics →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

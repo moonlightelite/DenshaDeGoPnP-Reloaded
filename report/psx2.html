@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The PS2 Inheritance &amp; the PCSX2 Detour · LLM RE &amp; Reimplementation</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="psx2.html">
+<main>
+<div class="pagehead">
+  <div class="kicker">Research Note · Rendering Archaeology</div>
+  <h1>The PS2 inheritance: why a 2018 ARM game thinks it's a PlayStation 2, and the PCSX2 detour</h1>
+  <div class="lede">Deep in the byte-exact graphics campaign, the implementation stalled on rendering semantics no symbol table could explain. The way out was unexpected: reading the source code of the PCSX2 emulator (the community's executable specification of the PlayStation 2's Graphics Synthesizer) to learn what this game's PS2-era rendering code had always meant.</div>
+</div>
+
+<h2 id="heritage"><span class="secno">1.</span>How PS2 code ended up in an ARM game</h2>
+<p>The game's Aqualead engine is a 2018 ARM/GLES port, but its rendering never left the PS2. Three
+strata of PlayStation 2 heritage are load-bearing in the shipped binary:</p>
+
+<ul>
+<li><strong>Model content is literal GS command packets.</strong> The "models" the game streams are
+DB2 element chains carrying a real GIFtag, the PS2 Graphics Synthesizer's transfer header.
+The <code>&amp; 0x7fff</code> field acts as <span class="ev" data-tip="NLOOP is the GIFtag's register-loop count, the number of register transfers the packet performs">NLOOP</span>, the packet's register-loop count.
+Decoding a model means decoding a PS2 DMA packet (<code>BLOCK_J_RENDERING.md</code> documents the
+layout verbatim).</li>
+<li><strong>Geometry math uses <code>sceVu0*</code> PS2 VU0 macros.</strong> The rail emitter's
+decomposition (<code>RAIL_EMITTER_DECOMP_2026-09-28.md</code>) walks Sony's own vector-unit helper
+functions, preserved by name.</li>
+<li><strong>The texture model <em>is</em> the GS VRAM model.</strong> Texture "planes" D0–D5 are
+adjacent rows of one 4096-row VRAM window. UVs are signed 12.4 fixed-point. 4-bit palettized content
+(PSMT4) is stored in the GS's swizzled page/block/column order. The operator’s framing during the
+campaign: <em>"the original game uses ps2 VSO code to store graphic asset and render graphics."</em></li>
+</ul>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>The game's developers built the engine on PlayStation 2 concepts: model files use PS2 graphics command packets, geometry math uses Sony's vector unit functions, and textures are stored in the PS2's shared memory layout.</div>
+<h2 id="primer"><span class="secno">2.</span>A reader's primer: the GS model in five lines</h2>
+<ul>
+<li><strong>VRAM is one flat 4096-pixel-wide address space.</strong> A texture's location is a row offset into that space, not a standalone image. Adjacent textures share rows.</li>
+<li><strong>Texels are swizzled.</strong> PSMT4 stores 4-bit texels in a fixed page → block → column permutation, so a linear byte dump looks like noise until the GS's block/column tables unswizzle it.</li>
+<li><strong>UVs are fixed-point.</strong> Signed 12.4 coordinates buy 1/16-texel precision. Wrap/clamp semantics apply against the texture's window inside VRAM.</li>
+<li><strong>Packets self-describe.</strong> The GIFtag tells the receiver how many registers and how much data follow: the format is the protocol.</li>
+<li><strong>Everything shares one memory.</strong> Framebuffers, textures, palettes, and depth live in the same VRAM window, which is why "plane residency" is even a question.</li>
+</ul>
+
+<p>The chart below shows the GS VRAM model on one canvas.</p>
+<div class="svgwrap">
+<svg viewBox="0 0 960 320" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+<defs>
+<marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+</defs>
+<text x="40" y="44" font-size="11" fill="var(--muted)">one flat 4096-pixel-wide address space</text>
+<rect x="40" y="54" width="660" height="196" rx="4" fill="var(--surface)" stroke="var(--border)"><title>GS VRAM: one flat 4096-pixel-wide address space</title></rect>
+<g stroke="var(--border)">
+<rect x="88" y="72" width="600" height="26" fill="var(--surface2)"/>
+<rect x="88" y="101" width="600" height="26" fill="none"/>
+<rect x="88" y="130" width="600" height="26" fill="var(--surface2)"/>
+<rect x="88" y="159" width="600" height="26" fill="none"/>
+<rect x="88" y="188" width="600" height="26" fill="var(--surface2)"/>
+<rect x="88" y="217" width="600" height="26" fill="none"/>
+</g>
+<text x="64" y="89" text-anchor="middle" font-size="10" fill="var(--muted)">D0</text>
+<text x="64" y="118" text-anchor="middle" font-size="10" fill="var(--muted)">D1</text>
+<text x="64" y="147" text-anchor="middle" font-size="10" fill="var(--muted)">D2</text>
+<text x="64" y="176" text-anchor="middle" font-size="10" fill="var(--muted)">D3</text>
+<text x="64" y="205" text-anchor="middle" font-size="10" fill="var(--muted)">D4</text>
+<text x="64" y="234" text-anchor="middle" font-size="10" fill="var(--muted)">D5</text>
+<rect x="140" y="76" width="250" height="18" rx="2" fill="var(--surface2)" stroke="var(--c1)"><title>Texture window: a texture's location is a row offset into the address space, with wrap/clamp applied against this window</title></rect>
+<text x="265" y="88" text-anchor="middle" font-size="9" fill="var(--fg)">texture window</text>
+<rect x="480" y="105" width="70" height="18" rx="2" fill="var(--surface2)" stroke="var(--c3)"><title>CLUT: palettes live in the same rows as textures</title></rect>
+<text x="515" y="117" text-anchor="middle" font-size="9" fill="var(--fg)">CLUT</text>
+<rect x="120" y="221" width="110" height="18" rx="2" fill="var(--surface2)" stroke="var(--c2)"><title>Framebuffer: rendered output shares VRAM with textures</title></rect>
+<text x="175" y="233" text-anchor="middle" font-size="9" fill="var(--fg)">framebuffer</text>
+<rect x="250" y="221" width="70" height="18" rx="2" fill="var(--surface2)" stroke="var(--c2)"><title>Depth buffer shares the same VRAM window</title></rect>
+<text x="285" y="233" text-anchor="middle" font-size="9" fill="var(--fg)">depth</text>
+<line x1="712" y1="98" x2="692" y2="85" stroke="var(--muted)"/>
+<text x="716" y="92" font-size="10" fill="var(--fg)">UVs: signed 12.4</text>
+<text x="716" y="104" font-size="10" fill="var(--fg)">fixed point</text>
+<line x1="712" y1="148" x2="692" y2="143" stroke="var(--muted)"/>
+<text x="716" y="142" font-size="10" fill="var(--fg)">PSMT4: 4-bit texels,</text>
+<text x="716" y="154" font-size="10" fill="var(--fg)">swizzled page -> block -> column</text>
+<line x1="712" y1="205" x2="692" y2="230" stroke="var(--muted)"/>
+<text x="716" y="196" font-size="10" fill="var(--fg)">framebuffers, textures, CLUTs,</text>
+<text x="716" y="208" font-size="10" fill="var(--fg)">and depth share this</text>
+<text x="716" y="220" font-size="10" fill="var(--fg)">one window</text>
+</svg>
+<div class="cap">There is no separate texture memory. Every plane is a row of one 4096-wide window, which is why UV math and residency rules dominated the graphics-parity campaign.</div>
+</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>Five PS2 graphics hardware facts (one flat memory space, swizzled pixel storage, fixed-point coordinates, self-describing command packets, and shared memory between textures and framebuffers) explain most of this game's rendering behavior.</div>
+<h2 id="limits"><span class="secno">3.</span>Six limitations the PS2 design imposed, and the workarounds</h2>
+<table class="tbl">
+<tr><th>PS2 limitation</th><th>How it bit the reimplementation</th><th>The workaround (with evidence)</th></tr>
+<tr><td>GIFtag packet layout (NREG 0→16 semantics)</td><td>model decode produced plausible garbage; no byte-count to test against</td><td>PCSX2's <code>GSRegs.h</code>/<code>Gif_Unit.h</code> formulas turned the impasse into a <em>falsifiable byte-count contradiction</em> — either the decode consumed exactly NLOOP's worth or the layout was wrong</td></tr>
+<tr><td>PSMT4 page swizzle</td><td>4-bit texture content unusable; fonts and billboards scrambled</td><td><code>blockTable4</code>/<code>columnTable4</code> + pixel offsets copied verbatim from PCSX2 into a golden-vector bijection test (commits <code>6a7fb32e</code>, <code>790a8131</code>)</td></tr>
+<tr><td>4096-row VRAM adjacency (planes are rows, not images)</td><td>composite textures drawn as dark slabs (CLAMP) or green slabs (REPEAT) — the sampler saw garbage past the true edge</td><td>composite plane textures assembled from the shared window (commit <code>d77968f2</code>)</td></tr>
+<tr><td>Signed 12.4 UV wrap semantics</td><td>three plausible emission modes (u/16, +2048 offset, cell×64) all failed; facades stretched into bands</td><td>per-family UV laws distilled into the codebase — ams = ST×4096, quadUv = /16, and the Oct 4 law: <em>"the oki UV = absolute VRAM rows into the D0 4096² window"</em> (commits <code>f3d32f34</code>, <code>fc98d0f0</code>)</td></tr>
+<tr><td>D0–D5 plane residency (everything shares VRAM)</td><td>"reserved-but-unuploaded" plane ids looked valid and sampled nothing — the missing-textures era</td><td>downscaled-resident + eid-plane matching (commits <code>cc6d07db</code>, <code>91198507</code>, <code>62e78a8a</code>) — the "cityscape renders textured" milestone</td></tr>
+<tr><td>4096² atlas economics</td><td>full-size backdrops cost more VRAM than desktop GPUs needed to spare for fidelity</td><td>reduceRgb8 512×512 backdrop path where the original downscaled anyway</td></tr>
+</table>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>Six PS2 rendering limitations (command packet format, pixel storage order, memory adjacency, coordinate wrap rules, texture plane management, and memory budget) each needed a decoded rule plus a known-correct test case.</div>
+<h2 id="detour"><span class="secno">4.</span>The PCSX2 detour, dated</h2>
+<table class="tbl">
+<tr><th>Date</th><th>What the project pulled from PCSX2</th><th>What it resolved</th></tr>
+<tr><td>Aug 6</td><td><code>GSRegs.h</code>, <code>Gif_Unit.h</code> via the GitHub API</td><td>GIFtag ground truth — the byte-count contradiction test for model decode</td></tr>
+<tr><td>Aug 18</td><td>raw fetches of <code>GSLocalMemory</code>, <code>GSTables</code>, <code>GSState</code></td><td>the VRAM window/row model behind the D0–D5 plane interpretation</td></tr>
+<tr><td>Aug 31 – Sep 1</td><td>full repo clone; PSMT4 tables extracted</td><td>the 4-bit swizzle, reconciled in the conductor-decode notes and pinned by golden-vector tests</td></tr>
+<tr><td>Autumn</td><td>PCSX2 <em>the emulator</em> (not the source)</td><td>a 616-frame 1280×720 ground-truth capture corpus of the game running under emulation — the parity reference the SESSION_LOG records as §56</td></tr>
+</table>
+
+<div class="callout amber"><span class="t">The honesty check the project ran on itself</span>
+Commit <code>74071708</code> relabels an earlier "verified against PCSX2's formulas" claim as
+<strong>self-consistency, not independent verification</strong>: checking your decoder against the
+same formulas you copied from PCSX2 proves you transcribed them correctly, not that they are the right
+model of the hardware. A true Layer-2 check stayed an OPEN item. <span class="ev" data-tip="A Layer-2 check compares emulator pixels against implementation pixels on identical inputs">Layer-2 means emulator pixels vs implementation pixels on identical inputs</span>. The autumn emulator-capture corpus was the move toward it. Reading
+an emulator's source gives you a <em>very credible spec</em>. It does not give you proof.</div>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>When the game's PS2-era rendering couldn't be understood from the binary alone, the team read the PCSX2 emulator's source code (registers, memory tables, pixel format data) to learn what the hardware conventions meant.</div>
+<h2 id="lessons"><span class="secno">5.</span>Lessons for RE projects with retro/ported engines</h2>
+<ul>
+<li><strong>Emulator source is the executable spec for undocumented hardware behavior.</strong> When a binary depends on console-era semantics (packet formats, swizzles, fixed-point wrap), the emulator community has already reverse-engineered them, tests included. Reading it converts "no idea why" into falsifiable checks.</li>
+<li><strong>Copy the tables, cite the provenance, and say what the check is.</strong> Golden-vector bijection tests (this project's PSMT4 tests) are the strong form. Formula-transcription checks are the weak form. Label which one you ran (this project self-corrected exactly here).</li>
+<li><strong>Ported engines keep their ancestors.</strong> A 2018 GLES binary still speaking GIFtags means ARM disassembly alone under-determines rendering. The ancestry tells you which reference material to read.</li>
+<li><strong>The emulator itself is a capture instrument.</strong> Running the game under PCSX2 produced the cleanest ground-truth pixel corpus of the whole project, independent of the fragile shim stack used for the real hardware.</li>
+</ul>
+
+<div class="takeaway"><span class="lbl">Takeaway</span>Checking your decoder against formulas copied from PCSX2 proves you typed them in right, not that they describe the real hardware. The project caught and fixed this mistake in commit 74071708.</div>
+<div class="footnav"><a href="phase-web.html">← Phase 5</a><a href="timemap.html">Weekly Timemap →</a></div>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
