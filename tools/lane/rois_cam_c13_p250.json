@@ -1,0 +1,8 @@
+{"_note": "Chuo 13 first leg, freeze at 250 m (66 km/h) of orig_cam_sync.sh run cams_c13b: boxes of the 1280x720 frame (moving-frame camera audit 2026-11-10)",
+ "left_buildings": [0, 60, 520, 330],
+ "right_buildings": [840, 250, 1090, 390],
+ "viaduct_wall_left": [0, 330, 560, 450],
+ "viaduct_wall_right": [700, 390, 1100, 470],
+ "track_far": [560, 360, 720, 420],
+ "track_near_ballast": [480, 430, 860, 600],
+ "catenary_wires": [600, 0, 1100, 250]}

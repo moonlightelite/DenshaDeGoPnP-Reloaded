@@ -1,0 +1,26 @@
+--- tools/gldraw_trace.c
++++ gldt_arm.c
+@@ -366,6 +366,7 @@
+ static int g_keep = 6, g_mindraws = 1, g_geo_on = 1;
+ static int g_shot_on, g_shot_w = 1280, g_shot_h = 720;
+ static char g_out[512];
++static char g_arm[512];                 // GLDT_ARM=<file>: record only while this file exists (result-screen lane; the port creates / removes it itself: DGF_GLARM)
+ static int g_init;
+ static SB g_fr;            // current frame JSON text
+ static FILE* g_geo;        // current frame geometry file
+@@ -388,6 +389,7 @@
+         snprintf(fn, sizeof fn, "%s/frames.log", g_out); g_frlog = fopen(fn, "w");
+     }
+     const char* e;
++    if ((e = getenv("GLDT_ARM")) && *e) snprintf(g_arm, sizeof g_arm, "%s", e);
+     if ((e = getenv("GLDT_FROM")) && *e) { g_win_set = 1; g_from = strtoul(e, 0, 10); g_to = g_from + 1; }
+     if ((e = getenv("GLDT_TO")) && *e) g_to = strtoul(e, 0, 10);
+     if ((e = getenv("GLDT_RANGES")) && *e) {
+@@ -417,6 +419,7 @@
+ 
+ static int want_record(void) {
+     if (!g_out[0]) return 0;
++    if (g_arm[0] && access(g_arm, F_OK) != 0) return 0;
+     if (g_nrng) { for (int i = 0; i < g_nrng; ++i) if (g_frame >= g_rng[i][0] && g_frame < g_rng[i][1]) return 1; return 0; }
+     if (g_win_set) return g_frame >= g_from && g_frame < g_to;
+     return 1;

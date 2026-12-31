@@ -1,0 +1,19 @@
+{
+  "_note": "Regions of interest on the 1280x720 Osaki standstill frame (orig_p0.png). [x0, y0, x1, y1], x1/y1 exclusive. Boxes are approximate; refine them for your own area and keep the name.",
+  "hud_signal_panel": [50, 150, 200, 280],
+  "hud_dial": [0, 440, 305, 712],
+  "hud_stop_text": [285, 540, 570, 670],
+  "hud_gauge_bottom": [10, 655, 440, 720],
+  "hud_limit_label": [10, 400, 215, 450],
+  "hud_chain": [1085, 10, 1270, 95],
+  "hud_passengers": [880, 92, 1240, 142],
+  "hud_clock": [880, 140, 1225, 232],
+  "hud_navi_strip": [1070, 235, 1232, 540],
+  "hud_badges": [1028, 548, 1250, 690],
+  "sky": [545, 105, 830, 330],
+  "track_corridor": [560, 380, 760, 720],
+  "left_buildings": [0, 100, 470, 400],
+  "right_platform": [760, 330, 1280, 720],
+  "catenary_wires": [440, 90, 1100, 330],
+  "full": [0, 0, 1280, 720]
+}

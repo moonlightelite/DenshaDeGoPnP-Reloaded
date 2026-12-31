@@ -1,0 +1,10 @@
+{
+  "_note": "tracks_adj regions on the 1280x720 Osaki frame (orig_p0.png), x1/y1 exclusive. tracks_right = the parallel tracks right of the switch above the platform; switch_xover = the crossover X; own_far = our own track beyond the switch; ground_near = the near ballast of our track (black wedge in the placement run); platform_far = the track beyond the platform lip.",
+  "tracks_right": [690, 372, 1070, 500],
+  "switch_xover": [590, 372, 700, 450],
+  "own_far": [600, 372, 680, 470],
+  "ground_near": [480, 470, 800, 720],
+  "track_corridor": [560, 380, 760, 720],
+  "right_platform": [760, 330, 1280, 720],
+  "full": [0, 0, 1280, 720]
+}

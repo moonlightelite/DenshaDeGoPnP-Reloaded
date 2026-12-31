@@ -1,0 +1,14 @@
+{"_note": "Scene regions at run progress ~497 m, Yamanote diagram 01 (orig frame r500). HUD, clock, passengers, chain counter, ATC tower, speed dial are excluded; the sky is listed as sky_phase (cloud phase is arbitrary).",
+ "left_building_wall": [0, 0, 300, 190],
+ "left_building_front": [0, 190, 520, 460],
+ "left_lower_fence_wall": [300, 360, 560, 640],
+ "signal_gantry_posts": [505, 165, 895, 500],
+ "distant_buildings": [540, 190, 830, 345],
+ "viaduct_upper_right": [700, 100, 1085, 440],
+ "viaduct_wall_right": [880, 340, 1280, 520],
+ "ballast_left": [535, 380, 600, 720],
+ "rails_ballast_centre": [575, 380, 800, 720],
+ "right_track_embankment": [700, 440, 1280, 720],
+ "catenary_pole_wire": [585, 0, 660, 330],
+ "sky_phase": [300, 0, 880, 190]
+}

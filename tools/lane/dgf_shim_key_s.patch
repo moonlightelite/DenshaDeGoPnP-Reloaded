@@ -1,0 +1,26 @@
+--- input_shim_orig.c	2026-10-20 10:49:15.356257913 -0700
++++ input_shim.c	2026-10-20 10:49:15.376258233 -0700
+@@ -53,6 +53,7 @@
+     PAD_DECIDE  = 1u << 4,
+     PAD_CANCEL  = 1u << 5,
+     PAD_AUX_C   = 1u << 6,
++    PAD_AUX_S   = 1u << 7,   /* KEY_S: ALPad 0x80 -> game mask 0x10 -> runMapFunc 0x1e940c exterior-view toggle */
+ };
+ _Atomic unsigned g_pad_keys = 0;
+ 
+@@ -386,6 +387,7 @@
+                 }
+                 if (p & PAD_CANCEL) set_key_bit(map, len, KEY_Z);
+                 if (p & PAD_AUX_C)  set_key_bit(map, len, KEY_A);
++                if (p & PAD_AUX_S)  set_key_bit(map, len, KEY_S);
+             }
+             if (getenv("DGF_KEYMAP_DEBUG")) {
+                 fprintf(stderr, "[keymap] fd=%d kind=%d answered:", fd, fd_kind[fd]);
+@@ -437,6 +439,7 @@
+         case XK_space:     pad = PAD_DECIDE; break;
+         case XK_Escape:    pad = PAD_CANCEL; break;
+         case XK_c:         pad = PAD_AUX_C; break;
++        case XK_s:         pad = PAD_AUX_S; break;
+ 
+         /* Physical controller detents. The game polls these key bitmaps in
+          * UpdatePnPCon(), exactly as it does on the cabinet hardware. */

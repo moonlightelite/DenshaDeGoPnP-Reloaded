@@ -1,0 +1,11 @@
+{
+  "_note": "HUD-free sub-regions of the Osaki standstill frame (orig_p0.png 1280x720) for the platform/canopy/sign/wall objects: use with tools/lane/roi_metrics.py --rois tools/platform/rois_platform.json. Boxes [x0,y0,x1,y1], x1/y1 exclusive; the HUD boxes of rois_osaki.json (navi strip x>=1082, badges x>=1028 y 548-690, clock/passenger bars y 92-232 x>=880, chain y<95 x>=1085, top-left label x<200 y<50) are kept out.",
+  "platform_edge_wall": [770, 470, 1020, 720],
+  "platform_top_far": [830, 470, 1075, 545],
+  "pillar": [950, 235, 990, 480],
+  "canopy_top": [540, 0, 1080, 92],
+  "canopy_top_left": [200, 0, 540, 92],
+  "canopy_beam_left": [790, 92, 900, 190],
+  "sign_post": [770, 400, 830, 560],
+  "far_wall": [860, 335, 1075, 420]
+}

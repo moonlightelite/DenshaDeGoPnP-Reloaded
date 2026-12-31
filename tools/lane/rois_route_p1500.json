@@ -1,0 +1,12 @@
+{"_note": "Scene regions at run progress ~1502 m (orig moving 40 km/h frame). HUD regions excluded; sky listed as sky_phase.",
+ "left_concrete_wall": [0, 0, 575, 650],
+ "left_trees_top": [400, 0, 580, 230],
+ "pole_and_cables_left": [425, 0, 475, 650],
+ "green_footbridge": [575, 205, 1010, 325],
+ "tower_buildings_right": [885, 0, 1280, 235],
+ "right_retaining_wall": [940, 280, 1280, 440],
+ "tracks_ballast_centre": [560, 370, 900, 720],
+ "tracks_right_field": [800, 370, 1280, 720],
+ "catenary_gantry_top": [460, 0, 980, 120],
+ "sky_phase": [575, 0, 900, 205]
+}

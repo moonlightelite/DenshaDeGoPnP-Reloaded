@@ -1,0 +1,49 @@
+--- tools/lane/orig_route_multi.sh	2026-11-15 06:39:28.461408315 -0800
++++ /code/pc_assets/fv_work/scripts/orig_route_multi_fv.sh	2026-11-15 07:04:39.827160482 -0800
+@@ -126,6 +126,28 @@
+         out[k] = struct.unpack("<" + t, os.pread(_FD[0], 4, a))[0]
+     return out
+ 
++# FV: a poll thread logs every change of _BgmEndFlag (0x6cdac0: the PCM voice busy flag the announcement machine reads, 0 = a voice plays), _LastPcmCode (0x6cdafc) and gc (0x6d74cc)
++# with the wall clock, 10 ms resolution: the wall-time windows of the voices the original plays (ALVoice::IsComplete 0x395854 = OpenAL source state), to compare trees.
++import threading
++def _pcm_poll():
++    last = None
++    f = open(os.path.join(OUT, "pcm_poll.log"), "w")
++    t0 = time.time()
++    while True:
++        try:
++            if _FD[0] is None:
++                time.sleep(0.05); continue
++            b = struct.unpack("<I", os.pread(_FD[0], 4, 0x6cdac0))[0]
++            c = struct.unpack("<I", os.pread(_FD[0], 4, 0x6cdafc))[0]
++            g = struct.unpack("<I", os.pread(_FD[0], 4, 0x6d74cc))[0]
++            k = (b, c, g)
++            if k != last:
++                f.write("%.3f bgmend=%d lastpcm=%d gc=%d\n" % (time.time() - t0, b, c, g)); f.flush(); last = k
++        except Exception:
++            time.sleep(0.2)
++        time.sleep(0.01)
++threading.Thread(target=_pcm_poll, daemon=True).start()
++
+ def ev_info(ptr):
+     """EVENT_TAG at ptr: pos (+0x18 float), section (+0x04), source_rail_trig (+0x20) -> selector (+4 int16), route (+8), dist (+0xc)."""
+     if ptr < 0x10000 or ptr > 0xf0000000:
+@@ -468,6 +490,7 @@
+ BMAX = int(os.environ.get("BMAX", "3"))   # never reach brake 8/9 above 8 km/h: that is the emergency brake (gc 517)
+ A_SERV = float(os.environ.get("ASERV", "4.0")); V_CRUISE = float(os.environ.get("VCRUISE", "63.5"))
+ served_mark = -1e9; last_rd_leg = state()["runDist"]
++res_seen = set(); res_n = {}
+ stop_count = 0
+ t_drive = time.time()
+ while time.time() - t_drive < float(os.environ.get("ORIG_DRIVE_TMO", "20000")):
+@@ -496,6 +519,9 @@
+         continue
+     if s["gc"] != 1 and s["speed"] < 0.05:
+         # station stop result screens (gc 256, 1280, 516, 512 ...): Return skips them; the next leg then starts by itself
++        if (leg_no, s["gc"], res_n.get((leg_no, s["gc"]), 0) // 6) not in res_seen and len(res_seen) < 40:   # FV: one capture per leg / state / 6 polls (the result pages)
++            res_seen.add((leg_no, s["gc"], res_n.get((leg_no, s["gc"]), 0) // 6)); capture("result", s, S_leg + s["runDist"])
++        res_n[(leg_no, s["gc"])] = res_n.get((leg_no, s["gc"]), 0) + 1
+         key("Return"); say("gc=%d at standstill -> Return" % s["gc"]); time.sleep((2.0) * TS); continue
+     v, n, b, rd_leg = s["speed"], s["notch"], s["brake"], s["runDist"]
+     last_rd_leg = rd_leg

@@ -1,0 +1,18 @@
+# draw_stream_diff_2d.py --classes tools/lane/dsd2d_classes_menu.txt
+# NAME: python expression over tkey (unit-0 texture "WxH", "-" = flat), w h x0 y0 x1 y1 (window bbox, px), alpha (mean), add (additive blend), area (px, clipped to the screen)
+# First matching line wins; both captures are classified with the same rules (texture sizes are the menu packs' atlas page sizes, identical in the original and the port).
+photograph backdrop: tkey in ("600x420", "512x304") or (tkey != "-" and w >= 0.9 * 1280 and h >= 0.9 * 720)
+title BG (BgPic): tkey == "1024x464" and w >= 1200
+pillar boxes: tkey == "-" and h >= 700 and w <= 140
+fade / curtain quads: tkey == "-" and w * h >= 0.5 * 1280 * 720
+footer bar: tkey == "-" and y0 >= 670 and h <= 40
+footer text: tkey == "128x18" and y0 >= 670
+title rings: tkey == "104x104"
+title word: tkey == "360x62"
+title sub labels: tkey in ("104x14", "8x10") and y0 < 320
+coin: tkey == "40x40" and x0 >= 860
+coin digits: tkey == "160x15"
+cursor arrows: tkey == "16x14"
+row plates: tkey in ("288x57", "224x50")
+row labels: tkey in ("192x24", "192x18")
+row icons: tkey == "48x50"

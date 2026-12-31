@@ -1,0 +1,11 @@
+{"_note": "Scene regions at run progress ~2999 m (orig 4 km/h frame). HUD regions excluded; sky listed as sky_phase.",
+ "left_apartment_blocks": [0, 0, 160, 400],
+ "left_trees": [160, 120, 545, 440],
+ "left_fence_wall_cars": [0, 380, 590, 720],
+ "catenary_masts_left": [540, 170, 860, 460],
+ "distant_buildings": [470, 220, 625, 390],
+ "right_track_field": [640, 330, 1280, 640],
+ "right_masts_and_trackside": [1000, 170, 1280, 420],
+ "tracks_ballast_centre": [560, 370, 860, 720],
+ "sky_phase": [200, 0, 1000, 160]
+}

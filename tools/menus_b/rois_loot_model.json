@@ -1,0 +1,7 @@
+{
+  "_doc": "tools/lane/roi_metrics.py regions (x0, y0, x1, y1, exclusive) of the route-select page's 3D train at 1280x720 (original nm_02.png: the settled page, the front car seen from the front right). Opaque car body only: the photograph and the 2D sprites do not show through these boxes, except model_all.",
+  "cab_front": [330, 330, 520, 440],
+  "body_side": [560, 250, 770, 340],
+  "far_cars": [770, 300, 860, 370],
+  "model_all": [310, 190, 880, 520]
+}

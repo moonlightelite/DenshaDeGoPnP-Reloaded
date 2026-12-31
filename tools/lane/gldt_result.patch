@@ -1,0 +1,45 @@
+--- tools/gldraw_trace.c
++++ gldt_result.c
+@@ -367,6 +367,8 @@
+ static int g_keep = 6, g_mindraws = 1, g_geo_on = 1, g_geo_max;   // g_geo_max (GLDT_GEOMAX=n): dump the vertex data only of draws with at most n vertices (2D sprite lanes: no 3D geometry)
+ static int g_shot_on, g_shot_w = 1280, g_shot_h = 720;
+ static char g_out[512];
++static char g_arm[512];                 // GLDT_ARM=<file>: record only while this file exists (result-screen lane)
++static unsigned g_stamp_addr[8]; static int g_nstamp;   // GLDT_STAMP=<hex>,<hex>..: process words appended to frames.log
+ static int g_init;
+ static char g_skip_path[512];            // GLDT_SKIP: draw calls are swallowed while this file exists (checked once per swap)
+ static volatile int g_skip;
+@@ -391,6 +393,11 @@
+         snprintf(fn, sizeof fn, "%s/frames.log", g_out); g_frlog = fopen(fn, "w");
+     }
+     const char* e;
++    if ((e = getenv("GLDT_ARM")) && *e) snprintf(g_arm, sizeof g_arm, "%s", e);
++    if ((e = getenv("GLDT_STAMP")) && *e) {
++        char tmp[256]; snprintf(tmp, sizeof tmp, "%s", e);
++        for (char* p = strtok(tmp, ","); p && g_nstamp < 8; p = strtok(NULL, ",")) g_stamp_addr[g_nstamp++] = (unsigned)strtoul(p, 0, 16);
++    }
+     if ((e = getenv("GLDT_FROM")) && *e) { g_win_set = 1; g_from = strtoul(e, 0, 10); g_to = g_from + 1; }
+     if ((e = getenv("GLDT_TO")) && *e) g_to = strtoul(e, 0, 10);
+     if ((e = getenv("GLDT_RANGES")) && *e) {
+@@ -426,6 +433,7 @@
+ 
+ static int want_record(void) {
+     if (!g_out[0]) return 0;
++    if (g_arm[0] && access(g_arm, F_OK) != 0) return 0;
+     if (g_nrng) { for (int i = 0; i < g_nrng; ++i) if (g_frame >= g_rng[i][0] && g_frame < g_rng[i][1]) return 1; return 0; }
+     if (g_win_set) return g_frame >= g_from && g_frame < g_to;
+     return 1;
+@@ -745,7 +753,12 @@
+ static void frame_end(void) {
+     init_once();
+     if (g_frlog) {
+-        fprintf(g_frlog, "%lu draws=%u arrays=%u elements=%u clears=%u\n", g_frame, g_f_draws, g_f_arrays, g_f_elems, g_f_clears);
++        fprintf(g_frlog, "%lu draws=%u arrays=%u elements=%u clears=%u", g_frame, g_f_draws, g_f_arrays, g_f_elems, g_f_clears);
++        if (g_nstamp) {
++            fprintf(g_frlog, " rec=%d mem=", g_rec == 1);
++            for (int i = 0; i < g_nstamp; ++i) fprintf(g_frlog, "%s%d", i ? "," : "", *(volatile int*)(uintptr_t)g_stamp_addr[i]);
++        }
++        fprintf(g_frlog, "\n");
+         fflush(g_frlog);
+     }
+     if (g_rec == 1) {

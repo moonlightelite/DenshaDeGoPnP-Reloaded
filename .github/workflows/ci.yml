@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# One in-flight run per branch: a new push supersedes the queued backlog.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-x64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+              build-essential cmake libsdl2-dev libopenal-dev libgl-dev \
+              libvorbis-dev libx11-dev
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      # The runners have no copy of the game, so the 14 tests that read its
+      # data files are excluded here; they run with DGF_DATA_DIR set locally.
+      - name: Test
+        env:
+          ALSOFT_DRIVERS: null
+        run: |
+          ctest --test-dir build --output-on-failure --timeout 600 \
+            -E 'dgf_(route_completion|playable_flow|audio|event|visuals|ams_decode|ams_block_kinds|txm_decode|join_car_decode|train_model|area_objects|gfx_com_mem_textures|pdb_decode|rail_bed_model)_test$'
+
+      - name: Upload dgf (linux-x64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: dgf-linux-x86_64
+          path: build/dgf

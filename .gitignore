@@ -1,0 +1,77 @@
+# Build outputs
+/build/
+/build-arm/
+*.o
+*.obj
+
+# Windows cross-package binaries (artifacts, not source)
+win64-package/dgf.exe
+win64-package/SDL2.dll
+
+# Cross-compile toolchain payloads (SDL2/OAL, zips, build dir)
+win64-toolchain/SDL2-2.30.11/
+win64-toolchain/*.zip
+win64-toolchain/build/
+
+# Runtime data / saves (Data/ is a symlink to the dgtyp3zzzz.tar
+# extraction — the tracked copy of the facade-UV cell table lives at
+# local/research/uvderivate/pdb_uv_cells.bin)
+Data/
+/save/
+*.log
+
+# Editor / OS cruft
+*.swp
+.DS_Store
+/build-dbg/
+tools/autodrive/xdotool
+tools/autodrive/__pycache__/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Windows cross-build output
+/dgf_win/
+.dec_*.json
+dgf_cr.new
+build-armhf/
+
+# recorded playthrough / review videos (large, not code)
+*.mp4
+local/research/review_*.png
+
+# PC-version asset conversion: never commit discs, extracted or converted assets
+*.iso
+*.ISO
+/pc_assets/
+/pc_assets_*/
+/converted_Data/
+/pc_extract/
+tools/pc_assets/.allz_cache/
+
+# ARM asset packages (tools/pc_assets/arm_pack.py): the original rights holders' assets for the owner's personal use, never committed
+*.armpack
+*.armpack/
+armpack/
+*.armpack.stage/
+*.armpack.work/
+
+# Release hygiene: none of these belong in the repository
+*.exe
+*.dll
+*.sys
+*.zip
+*.tar.gz
+*.tar.xz
+*.dsc
+*.ppm
+core.*
+dump2_*.txt
+/local/
+/local:/
+/ghidra_export/
+/ci-build/
+/libsdl2-*/
+/videos/
+/build-asan/

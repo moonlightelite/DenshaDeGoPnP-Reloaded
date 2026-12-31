@@ -1,0 +1,12 @@
+{"_note": "Scene regions at run progress ~2049 m: Shinagawa platform approach (orig standstill, distStop 5.2 m). HUD regions excluded; sky listed as sky_phase.",
+ "left_apartments": [0, 0, 330, 330],
+ "left_viaduct": [0, 230, 640, 440],
+ "distant_towers": [330, 50, 640, 330],
+ "platform_roof": [540, 0, 1000, 320],
+ "stairs_escalator": [810, 170, 1280, 540],
+ "water_tank_block": [700, 320, 900, 450],
+ "platform_edge_floor": [780, 440, 1280, 720],
+ "tracks_left_ballast": [0, 380, 600, 720],
+ "tracks_centre": [540, 370, 780, 720],
+ "sky_phase": [170, 0, 560, 120]
+}

@@ -1,0 +1,12 @@
+{"_note": "Scene regions at cumulative run progress ~5998 m (orig standstill, Shimbashi 1002 m ahead). HUD regions excluded; sky listed as sky_phase.",
+ "left_buildings": [0, 140, 500, 440],
+ "left_trees_fence": [0, 300, 420, 450],
+ "highrise_right": [805, 0, 1110, 330],
+ "elevated_line_right": [700, 190, 1280, 350],
+ "right_wall_fence": [870, 340, 1280, 470],
+ "catenary_left": [110, 0, 575, 320],
+ "distant_end": [480, 250, 800, 400],
+ "tracks_ballast_all": [0, 360, 1280, 720],
+ "tracks_centre": [540, 360, 780, 720],
+ "sky_phase": [200, 0, 800, 150]
+}
