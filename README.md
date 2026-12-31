@@ -1,4 +1,10 @@
+[![Original game binary's analysis](https://moonlightelite.github.io/DenshaPnP_technical_report/)](https://moonlightelite.github.io/DenshaPnP_technical_report/)
+
 # Densha de GO! — reimplementation
+
+[![Gameplay](https://www.youtube.com/watch?v=afWZcW3usFI)](https://www.youtube.com/watch?v=afWZcW3usFI)
+
+<img width="2242" height="1306" alt="Screen Recording 2026-12-30 213520 mp4_snapshot_00 41 281" src="https://github.com/user-attachments/assets/481df721-d57f-4e0e-b355-73ae0e8d13d9" />
 
 A from-scratch C++17 reimplementation of the game logic and rendering of the
 PC version of *Densha de GO! Final*. It is developed by studying how the
@@ -29,7 +35,7 @@ cmake --build build -j
 ## Running
 
 The program needs the data files of the original game. **They are not part
-of this repository**; use the `Data` directory of your own copy.
+of this repository**; Download the data files from [![Internet Archive](https://archive.org/details/densha_de_go_playdata.tar)](https://archive.org/details/densha_de_go_playdata.tar).
 
 ```sh
 ./build/dgf /path/to/Data
