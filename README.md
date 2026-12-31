@@ -1,6 +1,13 @@
+# Reports
 [![Original game binary's analysis](https://moonlightelite.github.io/DenshaPnP_technical_report/)](https://moonlightelite.github.io/DenshaPnP_technical_report/)
 
-# Densha de GO! — reimplementation
+[![Reverse engineering + reimplementation report](https://moonlightelite.github.io/DenshaDeGoPnP-Reloaded/)](https://moonlightelite.github.io/DenshaDeGoPnP-Reloaded/)
+
+# Web WASM port
+
+[![Web WASM version](https://densha.nandekore.org/)](https://densha.nandekore.org/)
+
+# Densha de GO! — reimplementation with mostly local LLM
 
 [![Gameplay](https://www.youtube.com/watch?v=afWZcW3usFI)](https://www.youtube.com/watch?v=afWZcW3usFI)
 
